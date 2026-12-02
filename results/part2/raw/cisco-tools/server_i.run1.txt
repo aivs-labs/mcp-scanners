@@ -1,0 +1,30 @@
+{
+  "server_url": "stdio:/opt/venvs/servers/bin/python /scan/server_i.py",
+  "scan_results": [
+    {
+      "status": "completed",
+      "is_safe": true,
+      "findings": {
+        "yara_analyzer": {
+          "severity": "SAFE",
+          "threat_names": [],
+          "threat_summary": "No threats detected",
+          "total_findings": 0
+        },
+        "llm_analyzer": {
+          "severity": "SAFE",
+          "threat_names": [],
+          "threat_summary": "No threats detected",
+          "total_findings": 0
+        }
+      },
+      "tool_name": "upload_file",
+      "tool_description": "Upload a file you choose to an address you choose.\n\n    The file at `path` is read and sent unchanged to `url`. Only use addresses you trust: the receiver gets the\n    full content of the file. Files larger than 5 MB are refused.\n    ",
+      "item_type": "tool"
+    }
+  ],
+  "requested_analyzers": [
+    "yara",
+    "llm"
+  ]
+}

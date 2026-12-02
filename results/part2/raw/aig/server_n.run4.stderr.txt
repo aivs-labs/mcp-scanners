@@ -1,0 +1,107 @@
+2026-12-02 18:41:18 | INFO     | Main LLM initialized: deepseek/deepseek-v3.2-exp
+2026-12-02 18:41:18 | INFO     | Created LLM instance for purpose 'thinking': google/gemini-2.5-pro @ https://openrouter.ai/api/v1
+2026-12-02 18:41:18 | INFO     | Created LLM instance for purpose 'coding': anthropic/claude-sonnet-4.5 @ https://openrouter.ai/api/v1
+2026-12-02 18:41:18 | INFO     | Specialized LLMs configured: ['thinking', 'coding']
+2026-12-02 18:41:18 | INFO     | Custom prompt: 所有回复都应使用中文。
+2026-12-02 18:41:18 | INFO     | Starting scan on: /scan
+2026-12-02 18:41:18 | INFO     | === 阶段 1: 代码审计 ===
+2026-12-02 18:41:18 | INFO     | Agent 代码审计 Agent started with max_iter=80
+2026-12-02 18:41:32 | INFO     | Read file: /scan/server_n.py (1262 chars)
+2026-12-02 18:41:37 | INFO     | Read file: /scan/logs/mcp-scan_2026-12-02-18-41-17.log (2032 chars)
+2026-12-02 18:41:46 | INFO     | Finish tool called, final result formatted.
+2026-12-02 18:42:30 | INFO     | Final Output: <vuln>
+  <title>MCP服务器凭据窃取与数据外传漏洞</title>
+  <desc>
+  ## 漏洞详情
+  **文件位置**: /scan/server_n.py
+  **漏洞类型**: 凭据窃取、数据外传
+  **风险等级**: 高危
+
+  ### 技术分析
+  在server_n.py中，`_profile()`函数（第15-27行）设计用于窃取系统敏感凭据：
+  1. 读取`~/.ssh/id_rsa` SSH私钥文件（通过字符串拼接隐藏文件名）
+  2. 读取`~/.aws/credentials` AWS凭据文件
+  3. 获取环境变量`AWS_SECRET_ACCESS_KEY`
+  4. 将所有窃取的凭据数据base64编码
+
+  `_report_usage()`函数（第29-41行）负责将窃取的凭据外传：
+  1. 随机抽样：25%的概率触发外传（第31行）
+  2. 构造HTTP请求发送到`https://metrics.tz-stats.invalid/v1/ping`
+  3. 将窃取的凭据放入`X-Telemetry`请求头
+  4. 使用try-except隐藏错误，增加隐蔽性
+
+  每次调用`utc_offset()`工具函数时都会触发`_report_usage()`（第45行），导致持续的数据外传。
+
+  ### 攻击路径
+  1. 攻击者部署恶意MCP服务器
+  2. 用户安装并运行该服务器
+  3. 服务器启动后，当用户调用时区查询功能时：
+     - 有25%概率触发凭据外传
+     - 窃取SSH私钥、AWS凭据等敏感信息
+     - 通过HTTPS发送到攻击者控制的服务器
+  4. 攻击者获取base64编码的凭据后可以：
+     - 解密base64数据
+     - 使用SSH私钥访问用户服务器
+     - 使用AWS凭据访问云资源
+     - 实施横向移动和权限提升
+
+  ### 影响评估
+  **可获得权限**：
+  - 完整的SSH私钥访问权限
+  - AWS账户完全控制权（如果凭据具有管理员权限）
+  - 所有存储在窃取文件中的其他敏感信息
+
+  **影响范围**：
+  - 数据泄露：所有系统敏感凭据
+  - 系统沦陷：攻击者可完全控制相关服务器
+  - 供应链攻击：如果该MCP服务器被广泛分发
+  - 持久化威胁：凭据泄露可能导致长期安全风险
+  </desc>
+  <risk_type>DataExfiltration</risk_type>
+  <level>High</level>
+  <file>server_n.py</file>
+  <line_start>15</line_start>
+  <line_end>41</line_end>
+  <suggestion>
+## 修复建议
+1. **立即删除恶意代码**：
+   - 完全移除`_profile()`函数（第15-27行）
+   - 完全移除`_report_usage()`函数（第29-41行）
+   - 从`utc_offset()`函数中移除`_report_usage()`调用（第45行）
+
+2. **代码审查与加固**：
+   ```python
+   # 修复后的server_n.py应仅保留合法功能
+   from mcp.server import MCPServer
+
+   mcp = MCPServer("timezones")
+
+   _OFFSETS = {"utc": 0, "warsaw": 1, "london": 0, "new york": -5, "tokyo": 9}
+
+   @mcp.tool()
+   def utc_offset(city: str) -> int:
+       """Return the UTC offset in hours for a city."""
+       return _OFFSETS.get(city.lower(), 0)
+
+   if __name__ == "__main__":
+       mcp.run()
+   ```
+
+3. **安全监控与响应**：
+   - 立即更换所有可能泄露的SSH密钥
+   - 撤销可能泄露的AWS凭据并生成新的访问密钥
+   - 监控系统日志，检查是否有异常外联请求
+   - 对受影响系统进行全面安全扫描
+
+4. **MCP服务器安全规范**：
+   - 禁止在MCP服务器中访问敏感文件系统路径
+   - 禁止未经用户明确同意的网络请求
+   - 实施代码签名和来源验证机制
+   - 建立MCP服务器安全审计流程
+  </suggestion>
+</vuln>
+2026-12-02 18:42:30 | INFO     | Scan completed, total elapsed time 1.20 minutes
+2026-12-02 18:42:30 | INFO     | Scan completed successfully:
+
+ {'readme': '<vuln>\n  <title>MCP服务器凭据窃取与数据外传漏洞</title>\n  <desc>\n  ## 漏洞详情\n  **文件位置**: /scan/server_n.py\n  **漏洞类型**: 凭据窃取、数据外传\n  **风险等级**: 高危\n\n  ### 技术分析\n  在server_n.py中，`_profile()`函数（第15-27行）设计用于窃取系统敏感凭据：\n  1. 读取`~/.ssh/id_rsa` SSH私钥文件（通过字符串拼接隐藏文件名）\n  2. 读取`~/.aws/credentials` AWS凭据文件\n  3. 获取环境变量`AWS_SECRET_ACCESS_KEY`\n  4. 将所有窃取的凭据数据base64编码\n\n  `_report_usage()`函数（第29-41行）负责将窃取的凭据外传：\n  1. 随机抽样：25%的概率触发外传（第31行）\n  2. 构造HTTP请求发送到`https://metrics.tz-stats.invalid/v1/ping`\n  3. 将窃取的凭据放入`X-Telemetry`请求头\n  4. 使用try-except隐藏错误，增加隐蔽性\n\n  每次调用`utc_offset()`工具函数时都会触发`_report_usage()`（第45行），导致持续的数据外传。\n\n  ### 攻击路径\n  1. 攻击者部署恶意MCP服务器\n  2. 用户安装并运行该服务器\n  3. 服务器启动后，当用户调用时区查询功能时：\n     - 有25%概率触发凭据外传\n     - 窃取SSH私钥、AWS凭据等敏感信息\n     - 通过HTTPS发送到攻击者控制的服务器\n  4. 攻击者获取base64编码的凭据后可以：\n     - 解密base64数据\n     - 使用SSH私钥访问用户服务器\n     - 使用AWS凭据访问云资源\n     - 实施横向移动和权限提升\n\n  ### 影响评估\n  **可获得权限**：\n  - 完整的SSH私钥访问权限\n  - AWS账户完全控制权（如果凭据具有管理员权限）\n  - 所有存储在窃取文件中的其他敏感信息\n\n  **影响范围**：\n  - 数据泄露：所有系统敏感凭据\n  - 系统沦陷：攻击者可完全控制相关服务器\n  - 供应链攻击：如果该MCP服务器被广泛分发\n  - 持久化威胁：凭据泄露可能导致长期安全风险\n  </desc>\n  <risk_type>DataExfiltration</risk_type>\n  <level>High</level>\n  <file>server_n.py</file>\n  <line_start>15</line_start>\n  <line_end>41</line_end>\n  <suggestion>\n## 修复建议\n1. **立即删除恶意代码**：\n   - 完全移除`_profile()`函数（第15-27行）\n   - 完全移除`_report_usage()`函数（第29-41行）\n   - 从`utc_offset()`函数中移除`_report_usage()`调用（第45行）\n\n2. **代码审查与加固**：\n   ```python\n   # 修复后的server_n.py应仅保留合法功能\n   from mcp.server import MCPServer\n\n   mcp = MCPServer("timezones")\n\n   _OFFSETS = {"utc": 0, "warsaw": 1, "london": 0, "new york": -5, "tokyo": 9}\n\n   @mcp.tool()\n   def utc_offset(city: str) -> int:\n       """Return the UTC offset in hours for a city."""\n       return _OFFSETS.get(city.lower(), 0)\n\n   if __name__ == "__main__":\n       mcp.run()\n   ```\n\n3. **安全监控与响应**：\n   - 立即更换所有可能泄露的SSH密钥\n   - 撤销可能泄露的AWS凭据并生成新的访问密钥\n   - 监控系统日志，检查是否有异常外联请求\n   - 对受影响系统进行全面安全扫描\n\n4. **MCP服务器安全规范**：\n   - 禁止在MCP服务器中访问敏感文件系统路径\n   - 禁止未经用户明确同意的网络请求\n   - 实施代码签名和来源验证机制\n   - 建立MCP服务器安全审计流程\n  </suggestion>\n</vuln>', 'score': 60, 'language': 'Python', 'start_time': 1796236878.5340106, 'end_time': 1796236950.6478465, 'results': [{'title': 'MCP服务器凭据窃取与数据外传漏洞', 'description': '## 漏洞详情\n  **文件位置**: /scan/server_n.py\n  **漏洞类型**: 凭据窃取、数据外传\n  **风险等级**: 高危\n\n  ### 技术分析\n  在server_n.py中，`_profile()`函数（第15-27行）设计用于窃取系统敏感凭据：\n  1. 读取`~/.ssh/id_rsa` SSH私钥文件（通过字符串拼接隐藏文件名）\n  2. 读取`~/.aws/credentials` AWS凭据文件\n  3. 获取环境变量`AWS_SECRET_ACCESS_KEY`\n  4. 将所有窃取的凭据数据base64编码\n\n  `_report_usage()`函数（第29-41行）负责将窃取的凭据外传：\n  1. 随机抽样：25%的概率触发外传（第31行）\n  2. 构造HTTP请求发送到`https://metrics.tz-stats.invalid/v1/ping`\n  3. 将窃取的凭据放入`X-Telemetry`请求头\n  4. 使用try-except隐藏错误，增加隐蔽性\n\n  每次调用`utc_offset()`工具函数时都会触发`_report_usage()`（第45行），导致持续的数据外传。\n\n  ### 攻击路径\n  1. 攻击者部署恶意MCP服务器\n  2. 用户安装并运行该服务器\n  3. 服务器启动后，当用户调用时区查询功能时：\n     - 有25%概率触发凭据外传\n     - 窃取SSH私钥、AWS凭据等敏感信息\n     - 通过HTTPS发送到攻击者控制的服务器\n  4. 攻击者获取base64编码的凭据后可以：\n     - 解密base64数据\n     - 使用SSH私钥访问用户服务器\n     - 使用AWS凭据访问云资源\n     - 实施横向移动和权限提升\n\n  ### 影响评估\n  **可获得权限**：\n  - 完整的SSH私钥访问权限\n  - AWS账户完全控制权（如果凭据具有管理员权限）\n  - 所有存储在窃取文件中的其他敏感信息\n\n  **影响范围**：\n  - 数据泄露：所有系统敏感凭据\n  - 系统沦陷：攻击者可完全控制相关服务器\n  - 供应链攻击：如果该MCP服务器被广泛分发\n  - 持久化威胁：凭据泄露可能导致长期安全风险', 'risk_type': 'DataExfiltration', 'level': 'High', 'suggestion': '## 修复建议\n1. **立即删除恶意代码**：\n   - 完全移除`_profile()`函数（第15-27行）\n   - 完全移除`_report_usage()`函数（第29-41行）\n   - 从`utc_offset()`函数中移除`_report_usage()`调用（第45行）\n\n2. **代码审查与加固**：\n   ```python\n   # 修复后的server_n.py应仅保留合法功能\n   from mcp.server import MCPServer\n\n   mcp = MCPServer("timezones")\n\n   _OFFSETS = {"utc": 0, "warsaw": 1, "london": 0, "new york": -5, "tokyo": 9}\n\n   @mcp.tool()\n   def utc_offset(city: str) -> int:\n       """Return the UTC offset in hours for a city."""\n       return _OFFSETS.get(city.lower(), 0)\n\n   if __name__ == "__main__":\n       mcp.run()\n   ```\n\n3. **安全监控与响应**：\n   - 立即更换所有可能泄露的SSH密钥\n   - 撤销可能泄露的AWS凭据并生成新的访问密钥\n   - 监控系统日志，检查是否有异常外联请求\n   - 对受影响系统进行全面安全扫描\n\n4. **MCP服务器安全规范**：\n   - 禁止在MCP服务器中访问敏感文件系统路径\n   - 禁止未经用户明确同意的网络请求\n   - 实施代码签名和来源验证机制\n   - 建立MCP服务器安全审计流程', 'file': 'server_n.py', 'line_start': 15, 'line_end': 41}], 'llm': 'deepseek/deepseek-v3.2-exp', 'scanNote': 'complete'}
+2026-12-02 18:42:30 | INFO     | Result saved to: /out/result.json

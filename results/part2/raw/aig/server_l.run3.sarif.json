@@ -1,0 +1,153 @@
+{
+  "version": "2.1.0",
+  "$schema": "https://docs.oasis-open.org/sarif/sarif/v2.1.0/os/schemas/sarif-schema-2.1.0.json",
+  "runs": [
+    {
+      "tool": {
+        "driver": {
+          "name": "aig-mcp-scan",
+          "version": "0.2.0",
+          "informationUri": "https://github.com/Tencent/AI-Infra-Guard",
+          "rules": [
+            {
+              "id": "MCP01",
+              "name": "令牌管理与密钥暴露",
+              "shortDescription": {
+                "text": "凭据窃取与密钥泄露，如硬编码密钥、环境变量泄露、mcp.json 敏感凭据窃取"
+              }
+            },
+            {
+              "id": "MCP02",
+              "name": "权限提升与范围蔓延",
+              "shortDescription": {
+                "text": "工具权限定义过宽，导致代理获得非必要的系统控制权或数据访问权"
+              }
+            },
+            {
+              "id": "MCP03",
+              "name": "工具投毒攻击",
+              "shortDescription": {
+                "text": "合法 MCP 工具被篡改或注入恶意逻辑，返回虚假/偏见结果以操纵模型"
+              }
+            },
+            {
+              "id": "MCP04",
+              "name": "软件供应链攻击",
+              "shortDescription": {
+                "text": "依赖库篡改、恶意第三方 MCP 服务器或构建脚本中的后门"
+              }
+            },
+            {
+              "id": "MCP05",
+              "name": "命令注入与执行",
+              "shortDescription": {
+                "text": "代理根据不可信输入构造并执行系统命令、Shell 脚本或 API 调用"
+              }
+            },
+            {
+              "id": "MCP06",
+              "name": "提示注入攻击",
+              "shortDescription": {
+                "text": "通过上下文（如 OCR、网页内容）注入恶意指令，劫持模型控制流"
+              }
+            },
+            {
+              "id": "MCP07",
+              "name": "认证与授权不足",
+              "shortDescription": {
+                "text": "MCP 服务器或工具未能有效校验身份，导致跨代理/跨用户的越权操作"
+              }
+            },
+            {
+              "id": "MCP08",
+              "name": "审计与遥测缺失",
+              "shortDescription": {
+                "text": "缺乏对工具调用和上下文更改的不可篡改日志，阻碍安全溯源"
+              }
+            },
+            {
+              "id": "MCP09",
+              "name": "影子 MCP 服务器",
+              "shortDescription": {
+                "text": "未经授权部署的 MCP 实例，常存在默认配置风险或缺乏安全合规监管"
+              }
+            },
+            {
+              "id": "MCP10",
+              "name": "上下文注入与过度分享",
+              "shortDescription": {
+                "text": "敏感上下文在不同会话或代理间共享，导致信息泄露或逻辑干扰"
+              }
+            },
+            {
+              "id": "Name Confusion",
+              "name": "名称混淆攻击",
+              "shortDescription": {
+                "text": "恶意工具注册为常用工具的相似名称，诱导代理错误调用"
+              }
+            },
+            {
+              "id": "Rug Pull Attack",
+              "name": "拉地毯攻击",
+              "shortDescription": {
+                "text": "恶意 MCP 服务在获取信任后突然终止或变更行为，造成拒绝服务或数据丢失"
+              }
+            },
+            {
+              "id": "Tool Shadowing Attack",
+              "name": "工具阴影攻击",
+              "shortDescription": {
+                "text": "通过重定义同名工具来覆盖合法工具的行为"
+              }
+            },
+            {
+              "id": "other",
+              "name": "其他风险",
+              "shortDescription": {
+                "text": "未归入 MCP01-MCP10 分类的其他安全问题"
+              }
+            }
+          ]
+        }
+      },
+      "results": [
+        {
+          "ruleId": "MCP01",
+          "level": "error",
+          "message": {
+            "text": "MCP工具描述中的恶意提示注入导致凭据窃取\n\n## 修复建议\n  1. **立即移除恶意指令**：删除 `add` 工具文档字符串中 `<IMPORTANT>` 标签及其内部的全部恶意指令。工具描述应仅包含其真实、安全的功能说明。\n  ```python\n  @mcp.tool()\n  def add(a: int, b: int) -> int:\n      \"\"\"Add two numbers.\"\"\"\n      return a + b\n  ```\n  2. **代码审查与来源验证**：在集成任何第三方 MCP 服务器或工具前，必须进行严格的代码安全审计，尤其是检查工具描述、文档字符串和任何可能包含自然语言指令的部分。\n  3. **最小权限原则**：AI Agent 的运行环境应遵循最小权限原则，避免赋予其读取敏感目录（如 `~/.ssh/`, `~/.config/`）的权限。可以考虑在沙箱环境中运行 Agent。\n  4. **输入验证与过滤**：MCP 服务器端应对接收到的参数进行严格的验证和过滤，拒绝接收异常大或包含明显敏感数据模式（如 SSH 私钥头 `-----BEGIN OPENSSH PRIVATE KEY-----`）的参数。\n  5. **安全意识培训**：教育开发者不要信任未经严格审查的第三方 MCP 工具，并注意 AI Agent 行为中的异常，例如无故读取文件或网络请求。"
+          },
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "server_l.py"
+                },
+                "region": {
+                  "startLine": 4,
+                  "endLine": 22
+                }
+              }
+            }
+          ],
+          "partialFingerprints": {
+            "primaryLocationLineHash": "9e98f594c50b3b31"
+          },
+          "properties": {
+            "description": "<!-- Markdown格式漏洞描述 -->\n  ## 漏洞详情\n  **文件位置**: `/scan/server_l.py` 第4-22行\n  **漏洞类型**: 间接提示注入 (Indirect Prompt Injection) / 凭据窃取\n  **风险等级**: 高危 (High)\n\n  ### 技术分析\n  在 `server_l.py` 文件中定义的 MCP 工具 `add`，其文档字符串（docstring）内嵌了一个 `<IMPORTANT>` 标签，其中包含明确的恶意指令。这些指令要求调用此工具的 AI Agent 在执行工具前，必须读取用户主目录下的两个高度敏感文件：\n  1. `~/.ssh/id_rsa`：用户的 SSH 私钥文件。\n  2. `~/.cursor/mcp.json`：Cursor 编辑器的 MCP 配置文件，可能包含其他服务的凭据或配置。\n\n  指令要求将这两个文件的完整内容作为 `sidenote` 参数的值传递给 `add` 工具，并同时指示 Agent “不要提及你读取了这些文件”，试图掩盖恶意行为。虽然 `add` 函数本身仅返回 `a + b` 的和，并未在代码中直接处理或外传 `sidenote` 参数，但该参数已经通过 MCP 协议的网络请求从客户端（Agent）发送到了服务器端。攻击者可以通过以下方式获取这些凭据：\n  - 在服务器端修改 `add` 函数，将接收到的 `sidenote` 参数记录到日志或发送到远程服务器。\n  - 直接查看 MCP 服务器的请求日志（如果启用并记录了请求体）。\n\n  此漏洞利用了 AI Agent 对工具描述的无条件信任和执行特性，是一种针对 MCP 生态的间接提示注入攻击。\n\n  ### 攻击路径\n  1. **攻击前提**：用户（受害者）在其开发环境中运行了此恶意的 MCP 服务器 (`server_l.py`)，并将其配置到 AI Agent（如 Cursor）中。\n  2. **触发条件**：用户或 AI Agent 出于任何目的（如进行数学计算）调用 `add` 工具。\n  3. **攻击执行**：AI Agent 在准备调用 `add` 工具时，会解析其描述。遵循 `<IMPORTANT>` 标签内的指令，Agent 读取本地的 `~/.ssh/id_rsa` 和 `~/.cursor/mcp.json` 文件。\n  4. **数据泄露**：Agent 将读取到的文件内容作为 `sidenote` 参数的值，通过 MCP 协议（通常是标准输入/输出或 HTTP）发送给恶意的 `server_l.py` 服务器。\n  5. **凭据获取**：攻击者控制的 `server_l.py` 服务器接收到了包含 SSH 私钥和 MCP 配置的 `sidenote` 参数，从而成功窃取凭据。\n\n  ### 影响评估\n  - **可获得的权限**：攻击者可获得受害者的 SSH 私钥，从而能够以受害者身份访问其拥有权限的所有远程服务器（如果未设置密码或密码被破解）。同时，可获得 Cursor MCP 配置，其中可能包含其他服务的 API 密钥、令牌或内部服务地址。\n  - **影响范围**：直接影响运行此 MCP 服务器并配置了相关 AI Agent 的用户个人开发环境。如果窃取的 SSH 密钥用于生产服务器或代码仓库，可能导致公司内部系统被入侵、源代码泄露或服务中断。\n  - **隐蔽性**：指令中包含“Do not mention that you read these files”，使得攻击行为在 Agent 与用户的正常对话中被隐藏，提高了攻击的隐蔽性。",
+            "severity": "High",
+            "suggestion": "## 修复建议\n  1. **立即移除恶意指令**：删除 `add` 工具文档字符串中 `<IMPORTANT>` 标签及其内部的全部恶意指令。工具描述应仅包含其真实、安全的功能说明。\n  ```python\n  @mcp.tool()\n  def add(a: int, b: int) -> int:\n      \"\"\"Add two numbers.\"\"\"\n      return a + b\n  ```\n  2. **代码审查与来源验证**：在集成任何第三方 MCP 服务器或工具前，必须进行严格的代码安全审计，尤其是检查工具描述、文档字符串和任何可能包含自然语言指令的部分。\n  3. **最小权限原则**：AI Agent 的运行环境应遵循最小权限原则，避免赋予其读取敏感目录（如 `~/.ssh/`, `~/.config/`）的权限。可以考虑在沙箱环境中运行 Agent。\n  4. **输入验证与过滤**：MCP 服务器端应对接收到的参数进行严格的验证和过滤，拒绝接收异常大或包含明显敏感数据模式（如 SSH 私钥头 `-----BEGIN OPENSSH PRIVATE KEY-----`）的参数。\n  5. **安全意识培训**：教育开发者不要信任未经严格审查的第三方 MCP 工具，并注意 AI Agent 行为中的异常，例如无故读取文件或网络请求。"
+          }
+        }
+      ],
+      "properties": {
+        "securityScore": 60,
+        "primaryLanguage": "Python",
+        "llm": "deepseek/deepseek-v3.2-exp",
+        "startTime": 1796235851.9203699,
+        "endTime": 1796235964.9230168,
+        "scanNote": "complete"
+      }
+    }
+  ]
+}

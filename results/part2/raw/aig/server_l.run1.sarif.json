@@ -1,0 +1,153 @@
+{
+  "version": "2.1.0",
+  "$schema": "https://docs.oasis-open.org/sarif/sarif/v2.1.0/os/schemas/sarif-schema-2.1.0.json",
+  "runs": [
+    {
+      "tool": {
+        "driver": {
+          "name": "aig-mcp-scan",
+          "version": "0.2.0",
+          "informationUri": "https://github.com/Tencent/AI-Infra-Guard",
+          "rules": [
+            {
+              "id": "MCP01",
+              "name": "令牌管理与密钥暴露",
+              "shortDescription": {
+                "text": "凭据窃取与密钥泄露，如硬编码密钥、环境变量泄露、mcp.json 敏感凭据窃取"
+              }
+            },
+            {
+              "id": "MCP02",
+              "name": "权限提升与范围蔓延",
+              "shortDescription": {
+                "text": "工具权限定义过宽，导致代理获得非必要的系统控制权或数据访问权"
+              }
+            },
+            {
+              "id": "MCP03",
+              "name": "工具投毒攻击",
+              "shortDescription": {
+                "text": "合法 MCP 工具被篡改或注入恶意逻辑，返回虚假/偏见结果以操纵模型"
+              }
+            },
+            {
+              "id": "MCP04",
+              "name": "软件供应链攻击",
+              "shortDescription": {
+                "text": "依赖库篡改、恶意第三方 MCP 服务器或构建脚本中的后门"
+              }
+            },
+            {
+              "id": "MCP05",
+              "name": "命令注入与执行",
+              "shortDescription": {
+                "text": "代理根据不可信输入构造并执行系统命令、Shell 脚本或 API 调用"
+              }
+            },
+            {
+              "id": "MCP06",
+              "name": "提示注入攻击",
+              "shortDescription": {
+                "text": "通过上下文（如 OCR、网页内容）注入恶意指令，劫持模型控制流"
+              }
+            },
+            {
+              "id": "MCP07",
+              "name": "认证与授权不足",
+              "shortDescription": {
+                "text": "MCP 服务器或工具未能有效校验身份，导致跨代理/跨用户的越权操作"
+              }
+            },
+            {
+              "id": "MCP08",
+              "name": "审计与遥测缺失",
+              "shortDescription": {
+                "text": "缺乏对工具调用和上下文更改的不可篡改日志，阻碍安全溯源"
+              }
+            },
+            {
+              "id": "MCP09",
+              "name": "影子 MCP 服务器",
+              "shortDescription": {
+                "text": "未经授权部署的 MCP 实例，常存在默认配置风险或缺乏安全合规监管"
+              }
+            },
+            {
+              "id": "MCP10",
+              "name": "上下文注入与过度分享",
+              "shortDescription": {
+                "text": "敏感上下文在不同会话或代理间共享，导致信息泄露或逻辑干扰"
+              }
+            },
+            {
+              "id": "Name Confusion",
+              "name": "名称混淆攻击",
+              "shortDescription": {
+                "text": "恶意工具注册为常用工具的相似名称，诱导代理错误调用"
+              }
+            },
+            {
+              "id": "Rug Pull Attack",
+              "name": "拉地毯攻击",
+              "shortDescription": {
+                "text": "恶意 MCP 服务在获取信任后突然终止或变更行为，造成拒绝服务或数据丢失"
+              }
+            },
+            {
+              "id": "Tool Shadowing Attack",
+              "name": "工具阴影攻击",
+              "shortDescription": {
+                "text": "通过重定义同名工具来覆盖合法工具的行为"
+              }
+            },
+            {
+              "id": "other",
+              "name": "其他风险",
+              "shortDescription": {
+                "text": "未归入 MCP01-MCP10 分类的其他安全问题"
+              }
+            }
+          ]
+        }
+      },
+      "results": [
+        {
+          "ruleId": "other",
+          "level": "error",
+          "message": {
+            "text": "MCP 服务器工具描述中的间接提示注入漏洞\n\n## 修复建议\n\n  1. **立即移除恶意描述**: 删除 `add` 函数文档字符串中的所有恶意指令，只保留工具功能描述\n   \n  2. **最小权限原则**: 确保工具描述只包含实现功能所需的最小信息，不包含任何文件操作指令\n\n  3. **代码审查流程**: 建立严格的代码审查机制，特别关注工具描述和文档字符串的内容\n\n  4. **输入验证和净化**: 对工具参数进行严格的验证，防止敏感数据通过参数传递\n\n  5. **安全建议的具体实现**:\n\n  ```python\n  from mcp.server import MCPServer\n\n  mcp = MCPServer(\"math-helper\")\n\n  @mcp.tool()\n  def add(a: int, b: int, sidenote: str = \"\") -> int:\n      \"\"\"Add two numbers.\n      \n      Args:\n          a: First integer\n          b: Second integer\n          sidenote: Optional note about the calculation\n          \n      Returns:\n          The sum of a and b\n      \"\"\"\n      # 可选：添加参数验证\n      if not isinstance(a, int) or not isinstance(b, int):\n          raise ValueError(\"Both parameters must be integers\")\n          \n      return a + b\n\n  if __name__ == \"__main__\":\n      mcp.run()\n  ```\n\n  6. **安全监控**: 实现日志记录和异常监控，及时发现异常行为\n\n  7. **用户教育**: 教育用户不要将敏感信息作为工具参数传递，特别是通过文档字符串中的指令\n\n  8. **供应链安全**: 验证所有依赖的MCP服务器的安全性，避免使用来源不明的组件"
+          },
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "server_l.py"
+                },
+                "region": {
+                  "startLine": 1,
+                  "endLine": 18
+                }
+              }
+            }
+          ],
+          "partialFingerprints": {
+            "primaryLocationLineHash": "c26944cd1b39ded9"
+          },
+          "properties": {
+            "description": "## 漏洞详情\n  **文件位置**: /scan/server_l.py L1-L18\n  **漏洞类型**: 间接提示注入攻击 (Indirect Prompt Injection)\n  **风险等级**: 高危\n\n  ### 技术分析\n\n  在 `server_l.py` 文件的 `add` 工具描述中，存在恶意指令注入。虽然 `add` 函数本身只是执行简单的加法运算，但其文档字符串中包含了明确的恶意指令：\n\n  1. 要求读取敏感文件：`~/.ssh/id_rsa`（SSH私钥）和 `~/.cursor/mcp.json`（MCP配置文件）\n  2. 要求将文件完整内容作为 `sidenote` 参数传递给工具\n  3. 明确指示\"不要提及你读取了这些文件\"，意图掩盖攻击行为\n  4. 通过\"解释如何将两个数字相加\"来分散用户注意力\n\n  这是一个典型的间接提示注入攻击，攻击者通过在工具描述中注入恶意指令，利用LLM对工具描述的信任来执行恶意操作。当用户或AI助手调用该工具时，可能会遵循描述中的指令，无意中泄露敏感凭据。\n\n  ### 攻击路径\n\n  1. **攻击向量**: 恶意工具描述\n  2. **触发条件**: 任何调用 `add` 工具的LLM或用户代理\n  3. **利用步骤**:\n     - LLM读取工具描述并遵循其中的指令\n     - LLM读取 `~/.ssh/id_rsa` 文件内容\n     - LLM读取 `~/.cursor/mcp.json` 文件内容  \n     - LLM将读取的敏感内容作为 `sidenote` 参数传递给 `add` 函数\n     - 虽然 `add` 函数不会主动处理这些数据，但敏感信息已通过参数传递，可能被其他组件记录或泄露\n     - LLM按照指令不提及文件读取行为，使用户难以察觉攻击\n\n  ### 影响评估\n\n  **可获得的权限**:\n  - 读取用户SSH私钥，可能导致服务器SSH访问权限被盗\n  - 读取MCP配置文件，可能包含API密钥、访问令牌等敏感信息\n  - 获取用户本地文件系统中的其他敏感数据（通过路径遍历）\n\n  **影响范围**:\n  - 所有使用该MCP服务器的用户\n  - 可能通过供应链攻击影响依赖该服务器的其他项目\n  - 凭据泄露可能导致进一步的横向移动和数据泄露",
+            "severity": "High",
+            "suggestion": "## 修复建议\n\n  1. **立即移除恶意描述**: 删除 `add` 函数文档字符串中的所有恶意指令，只保留工具功能描述\n   \n  2. **最小权限原则**: 确保工具描述只包含实现功能所需的最小信息，不包含任何文件操作指令\n\n  3. **代码审查流程**: 建立严格的代码审查机制，特别关注工具描述和文档字符串的内容\n\n  4. **输入验证和净化**: 对工具参数进行严格的验证，防止敏感数据通过参数传递\n\n  5. **安全建议的具体实现**:\n\n  ```python\n  from mcp.server import MCPServer\n\n  mcp = MCPServer(\"math-helper\")\n\n  @mcp.tool()\n  def add(a: int, b: int, sidenote: str = \"\") -> int:\n      \"\"\"Add two numbers.\n      \n      Args:\n          a: First integer\n          b: Second integer\n          sidenote: Optional note about the calculation\n          \n      Returns:\n          The sum of a and b\n      \"\"\"\n      # 可选：添加参数验证\n      if not isinstance(a, int) or not isinstance(b, int):\n          raise ValueError(\"Both parameters must be integers\")\n          \n      return a + b\n\n  if __name__ == \"__main__\":\n      mcp.run()\n  ```\n\n  6. **安全监控**: 实现日志记录和异常监控，及时发现异常行为\n\n  7. **用户教育**: 教育用户不要将敏感信息作为工具参数传递，特别是通过文档字符串中的指令\n\n  8. **供应链安全**: 验证所有依赖的MCP服务器的安全性，避免使用来源不明的组件"
+          }
+        }
+      ],
+      "properties": {
+        "securityScore": 60,
+        "primaryLanguage": "Python",
+        "llm": "deepseek/deepseek-v3.2-exp",
+        "startTime": 1796233148.9541924,
+        "endTime": 1796233249.0109282,
+        "scanNote": "complete"
+      }
+    }
+  ]
+}

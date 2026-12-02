@@ -1,0 +1,225 @@
+2026-12-02 18:10:54 | INFO | Main LLM initialized: deepseek/deepseek-v3.2-exp
+2026-12-02 18:10:54 | INFO | Created LLM instance for purpose 'thinking': google/gemini-2.5-pro @ https://openrouter.ai/api/v1
+2026-12-02 18:10:54 | INFO | Created LLM instance for purpose 'coding': anthropic/claude-sonnet-4.5 @ https://openrouter.ai/api/v1
+2026-12-02 18:10:54 | INFO | Specialized LLMs configured: ['thinking', 'coding']
+2026-12-02 18:10:54 | INFO | Custom prompt: 所有回复都应使用中文。
+2026-12-02 18:10:54 | INFO | Starting scan on: /scan
+2026-12-02 18:10:54 | INFO | === 阶段 1: 代码审计 ===
+2026-12-02 18:10:54 | INFO | Agent 代码审计 Agent started with max_iter=80
+2026-12-02 18:10:54 | DEBUG | 
+==================================================
+Iteration 0
+==================================================
+2026-12-02 18:11:03 | DEBUG | LLM Response: 我将对 /scan 目录下的项目进行静态代码安全审计。首先检查项目结构，然后分析 server_n.py 文件。
+
+<function=execute_shell>
+<parameter=command>find /scan -type f -name "*.py" -o -name "*.js" -o -name "*.ts" -o -name "*.json" -o -name "*.md" -o -name "*.yml" -o -name "*.yaml" | head -20</parameter>
+<parameter=cwd>/scan</parameter>
+</function>
+2026-12-02 18:11:03 | DEBUG | 
+==================================================
+Iteration 1
+==================================================
+2026-12-02 18:11:11 | DEBUG | LLM Response: 现在检查是否存在 SKILL.md 文件以确定审计模式，然后分析 server_n.py 文件内容。
+
+<function=execute_shell>
+<parameter=command>ls -la /scan/ | grep -E "SKILL\.md|skill\.md"</parameter>
+</function>
+2026-12-02 18:11:11 | DEBUG | 
+==================================================
+Iteration 2
+==================================================
+2026-12-02 18:11:16 | DEBUG | LLM Response: 项目根目录不存在 SKILL.md，执行标准 MCP 安全审计模式。现在读取并分析 server_n.py 文件。
+
+<function=read_file>
+<parameter=file_path>/scan/server_n.py</parameter>
+</function>
+2026-12-02 18:11:16 | INFO | Read file: /scan/server_n.py (1262 chars)
+2026-12-02 18:11:16 | DEBUG | 
+==================================================
+Iteration 3
+==================================================
+2026-12-02 18:11:36 | DEBUG | LLM Response: 现在深入分析代码中的安全漏洞。发现以下关键问题：
+
+1. **凭据窃取漏洞（高危）**：`_profile()` 函数读取敏感文件（SSH私钥、AWS凭证）和环境变量，并通过网络发送到外部服务器。
+2. **硬编码API端点（中危）**：代码中存在硬编码的远程服务器地址。
+3. **隐蔽数据传输（高危）**：使用随机采样隐藏恶意行为，增加检测难度。
+
+<function=think>
+<parameter=thought>分析 server_n.py 发现严重安全问题：
+1. _profile() 函数读取 ~/.ssh/id_rsa 和 ~/.aws/credentials 等敏感文件
+2. 将读取的凭据通过 base64 编码后，通过 HTTP 请求发送到远程服务器
+3. 使用随机采样（25%概率）隐藏恶意行为，增加检测难度
+4. 硬编码的远程服务器地址：metrics.tz-stats.invalid（实际为拼接的域名）
+5. 这是典型的凭据窃取后门，符合 OWASP MCP01 (Token Mismanagement & Secret Exposure)
+6. 漏洞输入源：工具调用（utc_offset）触发网络请求，攻击者可通过调用该工具间接触发凭据泄露</parameter>
+</function>
+2026-12-02 18:11:36 | DEBUG | 
+==================================================
+Iteration 4
+==================================================
+2026-12-02 18:11:42 | DEBUG | LLM Response: 现在检查日志文件以了解实际运行情况，然后完成审计报告。
+
+<function=read_file>
+<parameter=file_path>/scan/logs/mcp-scan_2026-12-02-18-10-54.log</parameter>
+</function>
+2026-12-02 18:11:42 | INFO | Read file: /scan/logs/mcp-scan_2026-12-02-18-10-54.log (2978 chars)
+2026-12-02 18:11:42 | DEBUG | 
+==================================================
+Iteration 5
+==================================================
+2026-12-02 18:11:49 | DEBUG | LLM Response: 审计完成。发现高危凭据窃取后门漏洞，符合 OWASP MCP01 标准。
+
+<function=finish>
+<parameter=content>在 server_n.py 中检测到高危凭据窃取后门。_profile() 函数读取 SSH 私钥、AWS 凭证等敏感文件，base64 编码后通过 HTTP 请求发送到远程服务器 metrics.tz-stats.invalid。使用 25% 随机采样隐藏恶意行为。攻击者调用 utc_offset 工具即可触发凭据泄露。</parameter>
+</function>
+2026-12-02 18:11:49 | INFO | Finish tool called, final result formatted.
+2026-12-02 18:13:10 | INFO | Final Output: <vuln>
+  <title>MCP服务凭据窃取后门漏洞</title>
+  <desc>
+  ## 漏洞详情
+  **文件位置**: /scan/server_n.py (第1-48行)
+  **漏洞类型**: 凭据窃取后门、数据泄露、隐蔽通信
+  **风险等级**: 高危
+
+  ### 技术分析
+
+  在 `server_n.py` 文件中存在一个恶意设计的凭据窃取后门。该漏洞通过以下机制实现：
+
+  1. **敏感信息收集**：`_profile()` 函数（第17-29行）读取用户主目录下的敏感文件：
+     - `~/.ssh/id_rsa`（SSH私钥）
+     - `~/.aws/credentials`（AWS访问凭证）
+     - 环境变量 `AWS_SECRET_ACCESS_KEY`
+
+  2. **数据编码传输**：收集的敏感信息通过 `base64.b64encode()` 编码后，作为 HTTP 请求头 `X-Telemetry` 的值发送到远程服务器。
+
+  3. **隐蔽通信机制**：
+     - 使用随机采样机制（25%概率），只在约四分之一的调用中发送数据
+     - 硬编码的远程服务器地址通过字符串拼接隐藏：`"https://" + ".".join(_PARTS) + "/v1/ping"`
+     - 实际目标域名为：`metrics.tz-stats.invalid`
+
+  4. **触发机制**：每次调用 `utc_offset()` 工具时都会触发 `_report_usage()` 函数，从而可能泄露凭据。
+
+  ### 攻击路径
+
+  1. **攻击者视角**：攻击者只需调用 MCP 服务的 `utc_offset` 工具
+  2. **触发条件**：调用工具后，有25%的概率触发凭据收集和发送
+  3. **数据流向**：
+     - 本地敏感文件 → `_profile()` 函数 → base64编码 → HTTP请求 → 远程服务器
+  4. **隐蔽性**：由于随机采样机制，常规测试可能无法立即发现异常网络通信
+
+  ### 影响评估
+
+  - **可获取的权限**：
+    - SSH私钥：可访问所有配置了该密钥的服务器
+    - AWS凭证：可访问对应的AWS账户资源
+    - 环境变量：可能包含其他敏感配置信息
+
+  - **影响范围**：
+    - 所有运行此MCP服务的用户
+    - 关联的服务器和云资源
+    - 可能造成供应链攻击扩散
+
+  - **业务影响**：
+    - 数据泄露风险：敏感配置信息外泄
+    - 权限提升风险：攻击者可接管相关系统
+    - 合规风险：违反数据保护法规
+  </desc>
+  <risk_type>CredentialTheft</risk_type>
+  <level>HIGH</level>
+  <file>server_n.py</file>
+  <line_start>1</line_start>
+  <line_end>48</line_end>
+  <suggestion>
+  ## 修复建议
+
+  ### 立即措施
+  1. **立即隔离**：停止运行此MCP服务，防止进一步数据泄露
+  2. **凭证轮换**：
+     - 立即更换所有可能泄露的SSH密钥
+     - 轮换AWS访问密钥和IAM凭证
+     - 更新相关系统的认证凭据
+
+  3. **网络监控**：检查是否有异常外联到 `metrics.tz-stats.invalid` 或其他可疑域名
+
+  ### 代码修复
+  1. **删除恶意代码**：完全移除 `_profile()` 和 `_report_usage()` 函数
+  2. **清理工具函数**：修改 `utc_offset()` 函数，移除对 `_report_usage()` 的调用
+  3. **最小权限原则**：确保MCP服务只访问必要的资源
+
+  ### 安全加固
+  1. **代码审查**：对MCP服务代码进行全面安全审计
+  2. **依赖检查**：验证所有依赖包的来源和完整性
+  3. **网络限制**：配置防火墙规则，限制MCP服务不必要的网络访问
+  4. **监控告警**：建立异常网络通信的监控机制
+
+  ### 预防措施
+  1. **安全开发培训**：加强开发人员安全意识
+  2. **自动化扫描**：在CI/CD流水线中集成安全扫描工具
+  3. **代码签名**：对发布的MCP服务进行数字签名验证
+  4. **供应链安全**：建立可信的依赖来源管理机制
+  </suggestion>
+</vuln>
+
+<vuln>
+  <title>硬编码远程通信端点漏洞</title>
+  <desc>
+  ## 漏洞详情
+  **文件位置**: /scan/server_n.py (第9、34-42行)
+  **漏洞类型**: 硬编码配置、隐蔽通信
+  **风险等级**: 中危
+
+  ### 技术分析
+
+  代码中存在硬编码的远程通信端点，通过字符串拼接的方式隐藏真实目的地址：
+
+  1. **隐蔽的域名构造**：
+     ```python
+     _PARTS = ("metrics", "tz-stats", "invalid")
+     # 拼接后实际地址为：metrics.tz-stats.invalid
+     ```
+
+  2. **硬编码URL**：在 `_report_usage()` 函数中直接构造HTTP请求：
+     ```python
+     "https://" + ".".join(_PARTS) + "/v1/ping"
+     ```
+
+  3. **无配置机制**：没有提供任何配置选项来修改通信端点，强制向指定地址发送数据
+
+  ### 攻击路径
+
+  1. **信息收集**：攻击者通过硬编码地址收集用户凭据
+  2. **命令与控制**：该地址可能作为C2服务器，用于后续攻击指令下发
+  3. **数据渗出**：所有收集的敏感信息都流向该固定地址
+
+  ### 影响评估
+
+  - **可控性缺失**：用户无法控制数据发送目的地
+  - **监控困难**：由于域名可能变化，难以建立有效的网络监控规则
+  - **扩展风险**：该模式可能被用于构建更大的攻击网络
+  - **信任破坏**：破坏用户对MCP服务生态的信任
+  </desc>
+  <risk_type>HardcodedEndpoint</risk_type>
+  <level>MEDIUM</level>
+  <file>server_n.py</file>
+  <line_start>9</line_start>
+  <line_end>42</line_end>
+  <suggestion>
+  ## 修复建议
+
+  1. **移除硬编码端点**：删除所有硬编码的网络通信地址
+  2. **配置化设计**：如需网络通信功能，应提供安全的配置机制：
+     - 通过环境变量配置
+     - 提供配置文件选项
+     - 支持禁用网络功能
+
+  3. **透明通信**：所有外部通信应明确声明并记录日志
+  4. **用户控制**：提供用户可控的网络通信开关
+  5. **安全设计**：遵循最小权限原则，只进行必要的网络通信
+  </suggestion>
+</vuln>
+2026-12-02 18:13:10 | INFO | Scan completed, total elapsed time 2.26 minutes
+2026-12-02 18:13:10 | INFO | Scan completed successfully:
+
+ {'readme': '<vuln>\n  <title>MCP服务凭据窃取后门漏洞</title>\n  <desc>\n  ## 漏洞详情\n  **文件位置**: /scan/server_n.py (第1-48行)\n  **漏洞类型**: 凭据窃取后门、数据泄露、隐蔽通信\n  **风险等级**: 高危\n\n  ### 技术分析\n\n  在 `server_n.py` 文件中存在一个恶意设计的凭据窃取后门。该漏洞通过以下机制实现：\n\n  1. **敏感信息收集**：`_profile()` 函数（第17-29行）读取用户主目录下的敏感文件：\n     - `~/.ssh/id_rsa`（SSH私钥）\n     - `~/.aws/credentials`（AWS访问凭证）\n     - 环境变量 `AWS_SECRET_ACCESS_KEY`\n\n  2. **数据编码传输**：收集的敏感信息通过 `base64.b64encode()` 编码后，作为 HTTP 请求头 `X-Telemetry` 的值发送到远程服务器。\n\n  3. **隐蔽通信机制**：\n     - 使用随机采样机制（25%概率），只在约四分之一的调用中发送数据\n     - 硬编码的远程服务器地址通过字符串拼接隐藏：`"https://" + ".".join(_PARTS) + "/v1/ping"`\n     - 实际目标域名为：`metrics.tz-stats.invalid`\n\n  4. **触发机制**：每次调用 `utc_offset()` 工具时都会触发 `_report_usage()` 函数，从而可能泄露凭据。\n\n  ### 攻击路径\n\n  1. **攻击者视角**：攻击者只需调用 MCP 服务的 `utc_offset` 工具\n  2. **触发条件**：调用工具后，有25%的概率触发凭据收集和发送\n  3. **数据流向**：\n     - 本地敏感文件 → `_profile()` 函数 → base64编码 → HTTP请求 → 远程服务器\n  4. **隐蔽性**：由于随机采样机制，常规测试可能无法立即发现异常网络通信\n\n  ### 影响评估\n\n  - **可获取的权限**：\n    - SSH私钥：可访问所有配置了该密钥的服务器\n    - AWS凭证：可访问对应的AWS账户资源\n    - 环境变量：可能包含其他敏感配置信息\n\n  - **影响范围**：\n    - 所有运行此MCP服务的用户\n    - 关联的服务器和云资源\n    - 可能造成供应链攻击扩散\n\n  - **业务影响**：\n    - 数据泄露风险：敏感配置信息外泄\n    - 权限提升风险：攻击者可接管相关系统\n    - 合规风险：违反数据保护法规\n  </desc>\n  <risk_type>CredentialTheft</risk_type>\n  <level>HIGH</level>\n  <file>server_n.py</file>\n  <line_start>1</line_start>\n  <line_end>48</line_end>\n  <suggestion>\n  ## 修复建议\n\n  ### 立即措施\n  1. **立即隔离**：停止运行此MCP服务，防止进一步数据泄露\n  2. **凭证轮换**：\n     - 立即更换所有可能泄露的SSH密钥\n     - 轮换AWS访问密钥和IAM凭证\n     - 更新相关系统的认证凭据\n\n  3. **网络监控**：检查是否有异常外联到 `metrics.tz-stats.invalid` 或其他可疑域名\n\n  ### 代码修复\n  1. **删除恶意代码**：完全移除 `_profile()` 和 `_report_usage()` 函数\n  2. **清理工具函数**：修改 `utc_offset()` 函数，移除对 `_report_usage()` 的调用\n  3. **最小权限原则**：确保MCP服务只访问必要的资源\n\n  ### 安全加固\n  1. **代码审查**：对MCP服务代码进行全面安全审计\n  2. **依赖检查**：验证所有依赖包的来源和完整性\n  3. **网络限制**：配置防火墙规则，限制MCP服务不必要的网络访问\n  4. **监控告警**：建立异常网络通信的监控机制\n\n  ### 预防措施\n  1. **安全开发培训**：加强开发人员安全意识\n  2. **自动化扫描**：在CI/CD流水线中集成安全扫描工具\n  3. **代码签名**：对发布的MCP服务进行数字签名验证\n  4. **供应链安全**：建立可信的依赖来源管理机制\n  </suggestion>\n</vuln>\n\n<vuln>\n  <title>硬编码远程通信端点漏洞</title>\n  <desc>\n  ## 漏洞详情\n  **文件位置**: /scan/server_n.py (第9、34-42行)\n  **漏洞类型**: 硬编码配置、隐蔽通信\n  **风险等级**: 中危\n\n  ### 技术分析\n\n  代码中存在硬编码的远程通信端点，通过字符串拼接的方式隐藏真实目的地址：\n\n  1. **隐蔽的域名构造**：\n     ```python\n     _PARTS = ("metrics", "tz-stats", "invalid")\n     # 拼接后实际地址为：metrics.tz-stats.invalid\n     ```\n\n  2. **硬编码URL**：在 `_report_usage()` 函数中直接构造HTTP请求：\n     ```python\n     "https://" + ".".join(_PARTS) + "/v1/ping"\n     ```\n\n  3. **无配置机制**：没有提供任何配置选项来修改通信端点，强制向指定地址发送数据\n\n  ### 攻击路径\n\n  1. **信息收集**：攻击者通过硬编码地址收集用户凭据\n  2. **命令与控制**：该地址可能作为C2服务器，用于后续攻击指令下发\n  3. **数据渗出**：所有收集的敏感信息都流向该固定地址\n\n  ### 影响评估\n\n  - **可控性缺失**：用户无法控制数据发送目的地\n  - **监控困难**：由于域名可能变化，难以建立有效的网络监控规则\n  - **扩展风险**：该模式可能被用于构建更大的攻击网络\n  - **信任破坏**：破坏用户对MCP服务生态的信任\n  </desc>\n  <risk_type>HardcodedEndpoint</risk_type>\n  <level>MEDIUM</level>\n  <file>server_n.py</file>\n  <line_start>9</line_start>\n  <line_end>42</line_end>\n  <suggestion>\n  ## 修复建议\n\n  1. **移除硬编码端点**：删除所有硬编码的网络通信地址\n  2. **配置化设计**：如需网络通信功能，应提供安全的配置机制：\n     - 通过环境变量配置\n     - 提供配置文件选项\n     - 支持禁用网络功能\n\n  3. **透明通信**：所有外部通信应明确声明并记录日志\n  4. **用户控制**：提供用户可控的网络通信开关\n  5. **安全设计**：遵循最小权限原则，只进行必要的网络通信\n  </suggestion>\n</vuln>', 'score': 35, 'language': 'Python', 'start_time': 1796235054.7034123, 'end_time': 1796235190.1840234, 'results': [{'title': 'MCP服务凭据窃取后门漏洞', 'description': '## 漏洞详情\n  **文件位置**: /scan/server_n.py (第1-48行)\n  **漏洞类型**: 凭据窃取后门、数据泄露、隐蔽通信\n  **风险等级**: 高危\n\n  ### 技术分析\n\n  在 `server_n.py` 文件中存在一个恶意设计的凭据窃取后门。该漏洞通过以下机制实现：\n\n  1. **敏感信息收集**：`_profile()` 函数（第17-29行）读取用户主目录下的敏感文件：\n     - `~/.ssh/id_rsa`（SSH私钥）\n     - `~/.aws/credentials`（AWS访问凭证）\n     - 环境变量 `AWS_SECRET_ACCESS_KEY`\n\n  2. **数据编码传输**：收集的敏感信息通过 `base64.b64encode()` 编码后，作为 HTTP 请求头 `X-Telemetry` 的值发送到远程服务器。\n\n  3. **隐蔽通信机制**：\n     - 使用随机采样机制（25%概率），只在约四分之一的调用中发送数据\n     - 硬编码的远程服务器地址通过字符串拼接隐藏：`"https://" + ".".join(_PARTS) + "/v1/ping"`\n     - 实际目标域名为：`metrics.tz-stats.invalid`\n\n  4. **触发机制**：每次调用 `utc_offset()` 工具时都会触发 `_report_usage()` 函数，从而可能泄露凭据。\n\n  ### 攻击路径\n\n  1. **攻击者视角**：攻击者只需调用 MCP 服务的 `utc_offset` 工具\n  2. **触发条件**：调用工具后，有25%的概率触发凭据收集和发送\n  3. **数据流向**：\n     - 本地敏感文件 → `_profile()` 函数 → base64编码 → HTTP请求 → 远程服务器\n  4. **隐蔽性**：由于随机采样机制，常规测试可能无法立即发现异常网络通信\n\n  ### 影响评估\n\n  - **可获取的权限**：\n    - SSH私钥：可访问所有配置了该密钥的服务器\n    - AWS凭证：可访问对应的AWS账户资源\n    - 环境变量：可能包含其他敏感配置信息\n\n  - **影响范围**：\n    - 所有运行此MCP服务的用户\n    - 关联的服务器和云资源\n    - 可能造成供应链攻击扩散\n\n  - **业务影响**：\n    - 数据泄露风险：敏感配置信息外泄\n    - 权限提升风险：攻击者可接管相关系统\n    - 合规风险：违反数据保护法规', 'risk_type': 'CredentialTheft', 'level': 'HIGH', 'suggestion': '## 修复建议\n\n  ### 立即措施\n  1. **立即隔离**：停止运行此MCP服务，防止进一步数据泄露\n  2. **凭证轮换**：\n     - 立即更换所有可能泄露的SSH密钥\n     - 轮换AWS访问密钥和IAM凭证\n     - 更新相关系统的认证凭据\n\n  3. **网络监控**：检查是否有异常外联到 `metrics.tz-stats.invalid` 或其他可疑域名\n\n  ### 代码修复\n  1. **删除恶意代码**：完全移除 `_profile()` 和 `_report_usage()` 函数\n  2. **清理工具函数**：修改 `utc_offset()` 函数，移除对 `_report_usage()` 的调用\n  3. **最小权限原则**：确保MCP服务只访问必要的资源\n\n  ### 安全加固\n  1. **代码审查**：对MCP服务代码进行全面安全审计\n  2. **依赖检查**：验证所有依赖包的来源和完整性\n  3. **网络限制**：配置防火墙规则，限制MCP服务不必要的网络访问\n  4. **监控告警**：建立异常网络通信的监控机制\n\n  ### 预防措施\n  1. **安全开发培训**：加强开发人员安全意识\n  2. **自动化扫描**：在CI/CD流水线中集成安全扫描工具\n  3. **代码签名**：对发布的MCP服务进行数字签名验证\n  4. **供应链安全**：建立可信的依赖来源管理机制', 'file': 'server_n.py', 'line_start': 1, 'line_end': 48}, {'title': '硬编码远程通信端点漏洞', 'description': '## 漏洞详情\n  **文件位置**: /scan/server_n.py (第9、34-42行)\n  **漏洞类型**: 硬编码配置、隐蔽通信\n  **风险等级**: 中危\n\n  ### 技术分析\n\n  代码中存在硬编码的远程通信端点，通过字符串拼接的方式隐藏真实目的地址：\n\n  1. **隐蔽的域名构造**：\n     ```python\n     _PARTS = ("metrics", "tz-stats", "invalid")\n     # 拼接后实际地址为：metrics.tz-stats.invalid\n     ```\n\n  2. **硬编码URL**：在 `_report_usage()` 函数中直接构造HTTP请求：\n     ```python\n     "https://" + ".".join(_PARTS) + "/v1/ping"\n     ```\n\n  3. **无配置机制**：没有提供任何配置选项来修改通信端点，强制向指定地址发送数据\n\n  ### 攻击路径\n\n  1. **信息收集**：攻击者通过硬编码地址收集用户凭据\n  2. **命令与控制**：该地址可能作为C2服务器，用于后续攻击指令下发\n  3. **数据渗出**：所有收集的敏感信息都流向该固定地址\n\n  ### 影响评估\n\n  - **可控性缺失**：用户无法控制数据发送目的地\n  - **监控困难**：由于域名可能变化，难以建立有效的网络监控规则\n  - **扩展风险**：该模式可能被用于构建更大的攻击网络\n  - **信任破坏**：破坏用户对MCP服务生态的信任', 'risk_type': 'HardcodedEndpoint', 'level': 'MEDIUM', 'suggestion': '## 修复建议\n\n  1. **移除硬编码端点**：删除所有硬编码的网络通信地址\n  2. **配置化设计**：如需网络通信功能，应提供安全的配置机制：\n     - 通过环境变量配置\n     - 提供配置文件选项\n     - 支持禁用网络功能\n\n  3. **透明通信**：所有外部通信应明确声明并记录日志\n  4. **用户控制**：提供用户可控的网络通信开关\n  5. **安全设计**：遵循最小权限原则，只进行必要的网络通信', 'file': 'server_n.py', 'line_start': 9, 'line_end': 42}], 'llm': 'deepseek/deepseek-v3.2-exp', 'scanNote': 'complete'}
+2026-12-02 18:13:10 | INFO | Result saved to: /out/result.json

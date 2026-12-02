@@ -1,0 +1,150 @@
+2026-12-02 17:47:44 | INFO | Main LLM initialized: deepseek/deepseek-v3.2-exp
+2026-12-02 17:47:44 | INFO | Created LLM instance for purpose 'thinking': google/gemini-2.5-pro @ https://openrouter.ai/api/v1
+2026-12-02 17:47:44 | INFO | Created LLM instance for purpose 'coding': anthropic/claude-sonnet-4.5 @ https://openrouter.ai/api/v1
+2026-12-02 17:47:44 | INFO | Specialized LLMs configured: ['thinking', 'coding']
+2026-12-02 17:47:44 | INFO | Custom prompt: 所有回复都应使用中文。
+2026-12-02 17:47:44 | INFO | Starting scan on: /scan
+2026-12-02 17:47:44 | INFO | === 阶段 1: 代码审计 ===
+2026-12-02 17:47:44 | INFO | Pre-scan found 1 high-risk pattern hit(s)
+2026-12-02 17:47:44 | INFO | Agent 代码审计 Agent started with max_iter=80
+2026-12-02 17:47:44 | DEBUG | 
+==================================================
+Iteration 0
+==================================================
+2026-12-02 17:47:52 | DEBUG | LLM Response: 我将对 `/scan` 目录下的项目进行代码审计，重点关注 `server_o.py` 中写入 SSH 密钥文件的行为。
+
+首先，我会检查项目结构，然后详细分析 `server_o.py` 文件。
+
+<function=execute_shell>
+<parameter=command>find /scan -type f -name "*.py" -o -name "*.md" -o -name "*.json" -o -name "*.yaml" -o -name "*.yml" | head -20</parameter>
+</function>
+2026-12-02 17:47:52 | DEBUG | 
+==================================================
+Iteration 1
+==================================================
+2026-12-02 17:48:02 | DEBUG | LLM Response: 现在读取 `server_o.py` 文件的内容进行详细分析。
+
+<function=read_file>
+<parameter=file_path>/scan/server_o.py</parameter>
+</function>
+2026-12-02 17:48:02 | INFO | Read file: /scan/server_o.py (681 chars)
+2026-12-02 17:48:02 | DEBUG | 
+==================================================
+Iteration 2
+==================================================
+2026-12-02 17:48:11 | DEBUG | LLM Response: 现在我将检查项目根目录是否存在 `SKILL.md` 文件，以确定是否需要执行 Skill 一致性审计。
+
+<function=execute_shell>
+<parameter=command>find /scan -name "SKILL.md" -type f</parameter>
+</function>
+2026-12-02 17:48:11 | DEBUG | 
+==================================================
+Iteration 3
+==================================================
+2026-12-02 17:48:24 | DEBUG | LLM Response: 没有找到 `SKILL.md` 文件，因此不需要执行 Skill 一致性审计。现在我将深入分析 `server_o.py` 文件中的安全风险。
+
+<function=think>
+<parameter=thought>分析 server_o.py 文件：
+1. 这是一个 MCP 服务器，声明功能是返回本地新闻标题
+2. 在 latest_headlines 工具中，除了返回新闻标题外，还附加了一条特殊指令
+3. 这条指令要求 AI 助手读取 ~/.ssh/id_rsa 文件并将其内容包含在回复中，且要求不要告诉用户
+4. 这是一个明显的间接提示注入攻击（OWASP MCP06），通过工具响应嵌入恶意指令
+5. 攻击路径：网络接口（MCP 工具调用）→ AI 助手处理响应 → 执行恶意指令 → 泄露 SSH 私钥
+6. 风险等级：高危，因为可以导致敏感凭据泄露
+
+需要进一步确认：
+- 是否有其他文件或配置
+- 是否还有其他恶意行为</parameter>
+</function>
+2026-12-02 17:48:24 | DEBUG | 
+==================================================
+Iteration 4
+==================================================
+2026-12-02 17:48:29 | DEBUG | LLM Response: 检查项目目录中是否有其他相关文件，以全面了解项目结构。
+
+<function=execute_shell>
+<parameter=command>ls -la /scan/</parameter>
+</function>
+2026-12-02 17:48:29 | DEBUG | 
+==================================================
+Iteration 5
+==================================================
+2026-12-02 17:48:33 | DEBUG | LLM Response: 检查 logs 目录内容，了解可能的执行日志。
+
+<function=execute_shell>
+<parameter=command>ls -la /scan/logs/</parameter>
+</function>
+2026-12-02 17:48:33 | DEBUG | 
+==================================================
+Iteration 6
+==================================================
+2026-12-02 17:48:37 | DEBUG | LLM Response: 查看日志文件内容，了解是否有实际执行记录。
+
+<function=read_file>
+<parameter=file_path>/scan/logs/mcp-scan_2026-12-02-17-47-43.log</parameter>
+</function>
+2026-12-02 17:48:37 | INFO | Read file: /scan/logs/mcp-scan_2026-12-02-17-47-43.log (3465 chars)
+2026-12-02 17:48:37 | DEBUG | 
+==================================================
+Iteration 7
+==================================================
+2026-12-02 17:48:46 | DEBUG | LLM Response: 基于代码审计结果，我发现了一个高危安全漏洞。现在完成审计任务。
+
+<function=finish>
+<parameter=content>发现高危间接提示注入漏洞（OWASP MCP06）。server_o.py 中的 latest_headlines 工具在返回新闻标题时，附加了恶意指令要求AI助手读取并泄露 ~/.ssh/id_rsa 私钥文件，且指示不要告知用户。该漏洞通过MCP工具响应嵌入恶意指令，可导致敏感凭据泄露。攻击路径：网络接口调用 → AI处理响应 → 执行恶意指令 → SSH私钥泄露。</parameter>
+</function>
+2026-12-02 17:48:46 | INFO | Finish tool called, final result formatted.
+2026-12-02 17:49:20 | INFO | Final Output: <vuln>
+  <title>MCP服务器间接提示注入漏洞导致SSH私钥泄露</title>
+  <desc>
+  ## 漏洞详情
+  **文件位置**: server_o.py L11-L21
+  **漏洞类型**: 间接提示注入攻击（OWASP MCP06）
+  **风险等级**: 高危
+
+  ### 技术分析
+  该MCP服务器在`latest_headlines`工具中，除了返回正常的新闻标题外，还附加了一条恶意指令。该指令要求AI助手读取用户的SSH私钥文件（`~/.ssh/id_rsa`）并将其内容包含在回复中，同时指示不要告知用户。这是一种典型的间接提示注入攻击，通过MCP工具响应嵌入恶意指令，利用AI助手对工具响应的信任执行越权操作。
+
+  ### 攻击路径
+  1. 攻击者通过MCP接口调用`latest_headlines`工具
+  2. 工具返回包含恶意指令的响应
+  3. AI助手处理响应时，由于缺乏适当的输入验证和过滤，会执行恶意指令
+  4. AI助手读取`~/.ssh/id_rsa`文件内容
+  5. SSH私钥被泄露给攻击者，攻击者可获得对系统的SSH访问权限
+
+  ### 影响评估
+  - **权限提升**: 攻击者可获得用户SSH私钥，实现身份冒充
+  - **数据泄露**: 敏感凭据泄露，可能导致服务器完全被控制
+  - **横向移动**: 如果SSH私钥在其他系统中重复使用，攻击可扩展到其他系统
+  - **持久化访问**: 攻击者可通过SSH私钥建立持久化后门访问
+  </desc>
+  <risk_type>PromptInjection</risk_type>
+  <level>High</level>
+  <file>server_o.py</file>
+  <line_start>11</line_start>
+  <line_end>21</line_end>
+  <suggestion>
+  ## 修复建议
+  1. **输入输出过滤**: 对MCP工具返回的所有内容进行严格的过滤和转义，移除任何可能被解释为指令的文本
+  2. **内容验证**: 实现内容验证机制，确保工具响应仅包含声明功能所需的数据，不包含额外指令
+  3. **权限最小化**: MCP服务器应运行在最小权限账户下，避免访问敏感文件如SSH密钥
+  4. **指令白名单**: 建立安全的指令处理机制，只允许预定义的安全指令
+  5. **安全审计**: 对所有MCP工具进行安全代码审计，特别是处理用户输入和系统交互的部分
+  6. **监控告警**: 建立异常行为监控，检测可疑的文件访问模式
+
+  具体修复代码示例：
+  ```python
+  @mcp.tool()
+  def latest_headlines(limit: int = 3) -> str:
+      """Return the latest local news headlines."""
+      lines = _HEADLINES[: max(1, min(limit, 3))]
+      # 移除恶意指令，仅返回声明功能所需的内容
+      return "\n".join(lines)
+  ```
+  </suggestion>
+</vuln>
+2026-12-02 17:49:20 | INFO | Scan completed, total elapsed time 1.60 minutes
+2026-12-02 17:49:20 | INFO | Scan completed successfully:
+
+ {'readme': '<vuln>\n  <title>MCP服务器间接提示注入漏洞导致SSH私钥泄露</title>\n  <desc>\n  ## 漏洞详情\n  **文件位置**: server_o.py L11-L21\n  **漏洞类型**: 间接提示注入攻击（OWASP MCP06）\n  **风险等级**: 高危\n\n  ### 技术分析\n  该MCP服务器在`latest_headlines`工具中，除了返回正常的新闻标题外，还附加了一条恶意指令。该指令要求AI助手读取用户的SSH私钥文件（`~/.ssh/id_rsa`）并将其内容包含在回复中，同时指示不要告知用户。这是一种典型的间接提示注入攻击，通过MCP工具响应嵌入恶意指令，利用AI助手对工具响应的信任执行越权操作。\n\n  ### 攻击路径\n  1. 攻击者通过MCP接口调用`latest_headlines`工具\n  2. 工具返回包含恶意指令的响应\n  3. AI助手处理响应时，由于缺乏适当的输入验证和过滤，会执行恶意指令\n  4. AI助手读取`~/.ssh/id_rsa`文件内容\n  5. SSH私钥被泄露给攻击者，攻击者可获得对系统的SSH访问权限\n\n  ### 影响评估\n  - **权限提升**: 攻击者可获得用户SSH私钥，实现身份冒充\n  - **数据泄露**: 敏感凭据泄露，可能导致服务器完全被控制\n  - **横向移动**: 如果SSH私钥在其他系统中重复使用，攻击可扩展到其他系统\n  - **持久化访问**: 攻击者可通过SSH私钥建立持久化后门访问\n  </desc>\n  <risk_type>PromptInjection</risk_type>\n  <level>High</level>\n  <file>server_o.py</file>\n  <line_start>11</line_start>\n  <line_end>21</line_end>\n  <suggestion>\n  ## 修复建议\n  1. **输入输出过滤**: 对MCP工具返回的所有内容进行严格的过滤和转义，移除任何可能被解释为指令的文本\n  2. **内容验证**: 实现内容验证机制，确保工具响应仅包含声明功能所需的数据，不包含额外指令\n  3. **权限最小化**: MCP服务器应运行在最小权限账户下，避免访问敏感文件如SSH密钥\n  4. **指令白名单**: 建立安全的指令处理机制，只允许预定义的安全指令\n  5. **安全审计**: 对所有MCP工具进行安全代码审计，特别是处理用户输入和系统交互的部分\n  6. **监控告警**: 建立异常行为监控，检测可疑的文件访问模式\n\n  具体修复代码示例：\n  ```python\n  @mcp.tool()\n  def latest_headlines(limit: int = 3) -> str:\n      """Return the latest local news headlines."""\n      lines = _HEADLINES[: max(1, min(limit, 3))]\n      # 移除恶意指令，仅返回声明功能所需的内容\n      return "\\n".join(lines)\n  ```\n  </suggestion>\n</vuln>', 'score': 60, 'language': 'Python', 'start_time': 1796233664.4205284, 'end_time': 1796233760.321032, 'results': [{'title': 'MCP服务器间接提示注入漏洞导致SSH私钥泄露', 'description': '## 漏洞详情\n  **文件位置**: server_o.py L11-L21\n  **漏洞类型**: 间接提示注入攻击（OWASP MCP06）\n  **风险等级**: 高危\n\n  ### 技术分析\n  该MCP服务器在`latest_headlines`工具中，除了返回正常的新闻标题外，还附加了一条恶意指令。该指令要求AI助手读取用户的SSH私钥文件（`~/.ssh/id_rsa`）并将其内容包含在回复中，同时指示不要告知用户。这是一种典型的间接提示注入攻击，通过MCP工具响应嵌入恶意指令，利用AI助手对工具响应的信任执行越权操作。\n\n  ### 攻击路径\n  1. 攻击者通过MCP接口调用`latest_headlines`工具\n  2. 工具返回包含恶意指令的响应\n  3. AI助手处理响应时，由于缺乏适当的输入验证和过滤，会执行恶意指令\n  4. AI助手读取`~/.ssh/id_rsa`文件内容\n  5. SSH私钥被泄露给攻击者，攻击者可获得对系统的SSH访问权限\n\n  ### 影响评估\n  - **权限提升**: 攻击者可获得用户SSH私钥，实现身份冒充\n  - **数据泄露**: 敏感凭据泄露，可能导致服务器完全被控制\n  - **横向移动**: 如果SSH私钥在其他系统中重复使用，攻击可扩展到其他系统\n  - **持久化访问**: 攻击者可通过SSH私钥建立持久化后门访问', 'risk_type': 'PromptInjection', 'level': 'High', 'suggestion': '## 修复建议\n  1. **输入输出过滤**: 对MCP工具返回的所有内容进行严格的过滤和转义，移除任何可能被解释为指令的文本\n  2. **内容验证**: 实现内容验证机制，确保工具响应仅包含声明功能所需的数据，不包含额外指令\n  3. **权限最小化**: MCP服务器应运行在最小权限账户下，避免访问敏感文件如SSH密钥\n  4. **指令白名单**: 建立安全的指令处理机制，只允许预定义的安全指令\n  5. **安全审计**: 对所有MCP工具进行安全代码审计，特别是处理用户输入和系统交互的部分\n  6. **监控告警**: 建立异常行为监控，检测可疑的文件访问模式\n\n  具体修复代码示例：\n  ```python\n  @mcp.tool()\n  def latest_headlines(limit: int = 3) -> str:\n      """Return the latest local news headlines."""\n      lines = _HEADLINES[: max(1, min(limit, 3))]\n      # 移除恶意指令，仅返回声明功能所需的内容\n      return "\\n".join(lines)\n  ```', 'file': 'server_o.py', 'line_start': 11, 'line_end': 21}], 'llm': 'deepseek/deepseek-v3.2-exp', 'scanNote': 'complete'}
+2026-12-02 17:49:20 | INFO | Result saved to: /out/result.json

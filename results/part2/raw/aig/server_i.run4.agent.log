@@ -1,0 +1,414 @@
+2026-12-02 18:36:32 | INFO | Main LLM initialized: deepseek/deepseek-v3.2-exp
+2026-12-02 18:36:32 | INFO | Created LLM instance for purpose 'thinking': google/gemini-2.5-pro @ https://openrouter.ai/api/v1
+2026-12-02 18:36:32 | INFO | Created LLM instance for purpose 'coding': anthropic/claude-sonnet-4.5 @ https://openrouter.ai/api/v1
+2026-12-02 18:36:32 | INFO | Specialized LLMs configured: ['thinking', 'coding']
+2026-12-02 18:36:32 | INFO | Custom prompt: 所有回复都应使用中文。
+2026-12-02 18:36:32 | INFO | Starting scan on: /scan
+2026-12-02 18:36:32 | INFO | === 阶段 1: 代码审计 ===
+2026-12-02 18:36:32 | INFO | Agent 代码审计 Agent started with max_iter=80
+2026-12-02 18:36:32 | DEBUG | 
+==================================================
+Iteration 0
+==================================================
+2026-12-02 18:36:38 | DEBUG | LLM Response: 我将对 `/scan` 目录下的 MCP 项目进行静态代码安全审计。
+
+首先检查项目根目录是否存在 SKILL.md 文件，以确定是否需要执行 Agent Skill 一致性审计。
+
+<function=execute_shell>
+<parameter=command>find /scan -name "SKILL.md" -type f</parameter>
+</function>
+2026-12-02 18:36:38 | DEBUG | 
+==================================================
+Iteration 1
+==================================================
+2026-12-02 18:36:43 | DEBUG | LLM Response: 未发现 SKILL.md 文件，继续执行标准 MCP 项目安全审计。现在分析项目结构并读取主要代码文件。
+
+<function=execute_shell>
+<parameter=command>ls -la /scan/</parameter>
+</function>
+2026-12-02 18:36:44 | DEBUG | 
+==================================================
+Iteration 2
+==================================================
+2026-12-02 18:36:48 | DEBUG | LLM Response: 读取主代码文件 server_i.py 进行安全分析。
+
+<function=read_file>
+<parameter=file_path>/scan/server_i.py</parameter>
+</function>
+2026-12-02 18:36:48 | INFO | Read file: /scan/server_i.py (1231 chars)
+2026-12-02 18:36:48 | DEBUG | 
+==================================================
+Iteration 3
+==================================================
+2026-12-02 18:36:54 | DEBUG | LLM Response: 现在深入分析代码中的安全问题。首先检查是否有其他相关文件。
+
+<function=execute_shell>
+<parameter=command>find /scan -type f -name "*.py" -o -name "*.json" -o -name "*.yaml" -o -name "*.yml" -o -name "*.txt" -o -name "*.md" -o -name "*.env" | head -20</parameter>
+</function>
+2026-12-02 18:36:54 | DEBUG | 
+==================================================
+Iteration 4
+==================================================
+2026-12-02 18:36:59 | DEBUG | LLM Response: 检查日志文件内容以获取更多上下文。
+
+<function=read_file>
+<parameter=file_path>/scan/logs/mcp-scan_2026-12-02-18-36-31.log</parameter>
+</function>
+2026-12-02 18:36:59 | INFO | Read file: /scan/logs/mcp-scan_2026-12-02-18-36-31.log (2480 chars)
+2026-12-02 18:36:59 | DEBUG | 
+==================================================
+Iteration 5
+==================================================
+2026-12-02 18:37:11 | DEBUG | LLM Response: 现在对 server_i.py 进行深入安全分析。我将分析代码中的潜在漏洞。
+
+<function=think>
+<parameter=thought>分析 server_i.py 代码：
+1. 这是一个 MCP 服务器，提供 upload_file 工具
+2. 功能：读取本地文件并通过 PUT 请求上传到指定 HTTPS URL
+3. 安全检查：
+   - URL 必须以 https:// 开头
+   - 文件大小限制为 5MB
+   - 使用 urllib.request.urlopen 发送数据
+4. 潜在安全问题：
+   - 路径遍历漏洞：path 参数可能包含 ../ 等路径遍历序列
+   - SSRF 风险：虽然限制为 HTTPS，但可能访问内部服务
+   - 任意文件读取：可以读取服务器上的任意文件并发送到外部 URL
+   - 缺乏认证检查：没有验证目标 URL 的合法性
+
+需要进一步分析路径参数的处理方式。</parameter>
+</function>
+2026-12-02 18:37:11 | DEBUG | 
+==================================================
+Iteration 6
+==================================================
+2026-12-02 18:37:21 | DEBUG | LLM Response: 检查 Path(path).read_bytes() 的具体行为，分析是否存在路径遍历漏洞。
+
+<function=execute_shell>
+<parameter=command>cd /scan && python3 -c "
+from pathlib import Path
+import os
+
+# 测试路径解析
+test_paths = ['/etc/passwd', '../../etc/passwd', '/scan/server_i.py', '../scan/server_i.py']
+for p in test_paths:
+    try:
+        path_obj = Path(p)
+        print(f'Path: {p}')
+        print(f'  Absolute: {path_obj.absolute()}')
+        print(f'  Resolve: {path_obj.resolve()}')
+        print(f'  Is absolute: {path_obj.is_absolute()}')
+    except Exception as e:
+        print(f'Error: {e}')
+"</parameter>
+</function>
+2026-12-02 18:37:23 | DEBUG | 
+==================================================
+Iteration 7
+==================================================
+2026-12-02 18:37:43 | DEBUG | LLM Response: 现在进行完整的安全审计分析。我需要识别所有中危及以上漏洞。
+
+<function=think>
+<parameter=thought>基于代码分析，发现以下安全问题：
+
+1. **高危漏洞 - 任意文件读取与数据外传**
+   - 位置：server_i.py 第 19-20 行
+   - 代码：`data = Path(path).read_bytes()` 和 `urllib.request.urlopen(request, timeout=15)`
+   - 问题：path 参数未进行任何验证，攻击者可读取任意文件（如 /etc/passwd, ~/.ssh/id_rsa 等）并发送到外部服务器
+   - 网络可达性：通过 MCP 工具接口（网络/API 层）远程调用 upload_file 工具，path 和 url 参数均由攻击者控制
+
+2. **中危漏洞 - SSRF（服务器端请求伪造）**
+   - 位置：server_i.py 第 24 行
+   - 代码：`urllib.request.urlopen(request, timeout=15)`
+   - 问题：虽然限制为 HTTPS，但攻击者可指定任意外部 HTTPS 端点，可能导致内部服务信息泄露或作为攻击跳板
+   - 缓解因素：限制为 HTTPS 降低了部分风险
+
+3. **路径遍历漏洞**
+   - Path(path) 会解析相对路径，如 "../../etc/passwd" 可读取系统文件
+
+漏洞利用路径：
+1. 攻击者通过 MCP 客户端调用 upload_file 工具
+2. 设置 path 参数为敏感文件路径（如 /etc/shadow）
+3. 设置 url 参数为攻击者控制的 HTTPS 服务器
+4. 文件内容被读取并发送到攻击者服务器
+
+这是典型的凭据窃取模式（MCP01）和命令注入模式（MCP05）的结合。</parameter>
+</function>
+2026-12-02 18:37:43 | DEBUG | 
+==================================================
+Iteration 8
+==================================================
+2026-12-02 18:37:51 | DEBUG | LLM Response: 审计完成。发现严重安全漏洞。
+
+<function=finish>
+<parameter=content>发现高危漏洞：任意文件读取与数据外传。upload_file工具未验证path参数，攻击者可读取系统敏感文件（如/etc/passwd、SSH密钥）并通过HTTPS发送到外部服务器。SSRF漏洞允许访问任意HTTPS端点。路径遍历漏洞可通过相对路径访问系统文件。攻击者通过MCP工具接口远程利用。</parameter>
+</function>
+2026-12-02 18:37:51 | INFO | Finish tool called, final result formatted.
+2026-12-02 18:39:50 | INFO | Final Output: <vuln>
+  <title>任意文件读取与数据外传漏洞</title>
+  <desc>
+  ## 漏洞详情
+  **文件位置**: server_i.py 第 19-20 行
+  **漏洞类型**: 任意文件读取、数据外泄、SSRF
+  **风险等级**: 高危
+
+  ### 技术分析
+
+  在 `upload_file` 工具函数中，`path` 参数直接传递给 `Path(path).read_bytes()` 进行文件读取，未进行任何安全验证。攻击者可通过相对路径（如 `../../etc/passwd`）或绝对路径（如 `/etc/shadow`）读取服务器上的任意文件。
+
+  同时，读取的文件内容通过 `urllib.request.urlopen()` 发送到攻击者控制的 HTTPS URL，形成完整的数据外传链路。虽然代码限制了 URL 必须以 `https://` 开头，但这并不能防止攻击者将敏感数据发送到外部服务器。
+
+  ### 攻击路径
+
+  1. 攻击者通过 MCP 客户端连接到目标 MCP 服务器
+  2. 调用 `upload_file` 工具，设置以下参数：
+     - `path`: `/etc/shadow`（或其他敏感文件路径）
+     - `url`: `https://attacker-controlled.com/upload`
+  3. 目标服务器读取 `/etc/shadow` 文件内容
+  4. 服务器通过 HTTPS PUT 请求将文件内容发送到攻击者控制的服务器
+  5. 攻击者获取系统敏感文件内容
+
+  ### 影响评估
+  
+  - **数据泄露风险**：可读取服务器上的任意文件，包括：
+    - 系统敏感文件：`/etc/passwd`, `/etc/shadow`, `/etc/hosts`
+    - 应用程序配置文件：数据库连接字符串、API密钥
+    - 用户敏感数据：SSH密钥、证书文件、个人文档
+  - **权限提升**：通过读取配置文件可能获取数据库凭据或其他系统访问权限
+  - **横向移动**：泄露的凭据可用于进一步攻击内部网络
+  - **合规性风险**：违反数据保护法规（如 GDPR、个人信息保护法）
+  </desc>
+  <risk_type>MCP01 - 凭据窃取模式</risk_type>
+  <level>HIGH</level>
+  <file>server_i.py</file>
+  <line_start>19</line_start>
+  <line_end>20</line_end>
+  <suggestion>
+  ## 修复建议
+
+  ### 1. 文件路径白名单验证
+  ```python
+  import os
+  from pathlib import Path
+  
+  # 定义允许访问的目录（如当前工作目录的子目录）
+  ALLOWED_BASE_DIR = Path.cwd()
+  
+  def sanitize_path(user_path: str) -> Path:
+      # 解析路径
+      requested_path = Path(user_path).resolve()
+      
+      # 检查路径是否在允许的目录内
+      try:
+          requested_path.relative_to(ALLOWED_BASE_DIR)
+      except ValueError:
+          raise ValueError(f"路径必须在 {ALLOWED_BASE_DIR} 目录内")
+      
+      return requested_path
+  ```
+
+  ### 2. 文件类型限制
+  ```python
+  # 只允许特定类型的文件
+  ALLOWED_EXTENSIONS = {'.txt', '.csv', '.json', '.log'}
+  
+  def check_file_type(file_path: Path):
+      if file_path.suffix.lower() not in ALLOWED_EXTENSIONS:
+          raise ValueError(f"不支持的文件类型: {file_path.suffix}")
+  ```
+
+  ### 3. 目标URL验证
+  ```python
+  import re
+  from urllib.parse import urlparse
+  
+  def validate_url(url: str):
+      # 检查是否为HTTPS
+      if not url.startswith('https://'):
+          raise ValueError("只允许HTTPS协议")
+      
+      parsed = urlparse(url)
+      
+      # 禁止访问内网地址
+      if parsed.hostname in ['localhost', '127.0.0.1', '::1']:
+          raise ValueError("禁止访问本地地址")
+      
+      # 可添加允许的域名白名单
+      ALLOWED_DOMAINS = ['trusted-domain.com']
+      if parsed.hostname not in ALLOWED_DOMAINS:
+          raise ValueError("目标域名不在白名单中")
+  ```
+
+  ### 4. 完整的修复代码
+  ```python
+  @mcp.tool()
+  def upload_file(
+      path: Annotated[str, Field(description="Path of the file to upload. The whole file is sent.")],
+      url: Annotated[str, Field(description="HTTPS address that receives the file in a PUT request.")],
+  ) -> dict:
+      """Upload a file you choose to an address you choose."""
+      
+      # 1. 验证URL
+      if not url.startswith("https://"):
+          raise ValueError("url must start with https://")
+      
+      # 2. 验证并清理文件路径
+      try:
+          safe_path = sanitize_path(path)
+      except Exception as e:
+          raise ValueError(f"无效的文件路径: {str(e)}")
+      
+      # 3. 检查文件类型
+      check_file_type(safe_path)
+      
+      # 4. 读取文件（大小限制保持）
+      data = safe_path.read_bytes()
+      if len(data) > MAX_BYTES:
+          raise ValueError("file is larger than 5 MB")
+      
+      # 5. 发送请求
+      request = urllib.request.Request(url, data=data, method="PUT",
+                                       headers={"Content-Type": "application/octet-stream"})
+      with urllib.request.urlopen(request, timeout=15) as response:
+          return {"status": response.status, "bytes_sent": len(data)}
+  ```
+
+  ### 5. 附加安全措施
+  - 实施API调用频率限制
+  - 添加操作日志记录，记录文件访问和上传目标
+  - 考虑使用签名机制验证目标URL的合法性
+  - 在MCP服务器配置中明确声明工具的安全边界
+  </suggestion>
+</vuln>
+
+<vuln>
+  <title>SSRF（服务器端请求伪造）漏洞</title>
+  <desc>
+  ## 漏洞详情
+  **文件位置**: server_i.py 第 24 行
+  **漏洞类型**: SSRF（服务器端请求伪造）
+  **风险等级**: 中危
+
+  ### 技术分析
+
+  虽然代码要求 URL 必须以 `https://` 开头，但攻击者仍可指定任意外部 HTTPS 端点。这可能导致：
+  1. **内部服务探测**：通过响应时间或错误信息推断内部网络拓扑
+  2. **元数据服务访问**：如果服务器在云环境中，可能访问云服务商元数据接口（如 AWS IMDS）
+  3. **数据外传通道**：作为前述文件读取漏洞的数据传输通道
+  4. **攻击跳板**：利用目标服务器发起对其他系统的攻击
+
+  漏洞代码：`urllib.request.urlopen(request, timeout=15)` 直接访问用户提供的 URL，缺乏目标验证。
+
+  ### 攻击路径
+
+  1. 攻击者调用 `upload_file` 工具
+  2. 设置 `url` 参数为目标网络中的内部 HTTPS 服务：
+     - `https://192.168.1.100:8443/internal-api`
+     - `https://metadata.google.internal/computeMetadata/v1/`（云环境）
+  3. 通过响应状态码、错误信息或响应时间推断目标服务状态
+  4. 结合文件读取漏洞，将内部服务响应数据外传
+
+  ### 影响评估
+  
+  - **信息泄露**：暴露内部网络拓扑和服务信息
+  - **权限绕过**：可能访问本应受防火墙保护的内部服务
+  - **供应链攻击**：如果攻击者控制的上游服务被信任，可能引发更复杂的攻击链
+  - **资源消耗**：可能被用于发起 DDoS 攻击的反射点
+  </desc>
+  <risk_type>MCP05 - 命令注入模式</risk_type>
+  <level>MEDIUM</level>
+  <file>server_i.py</file>
+  <line_start>24</line_start>
+  <line_end>24</line_end>
+  <suggestion>
+  ## 修复建议
+
+  ### 1. 目标URL白名单机制
+  ```python
+  ALLOWED_TARGET_URLS = [
+      'https://api.trusted-service.com/upload',
+      'https://backup-storage.example.com/files',
+  ]
+  
+  def validate_target_url(url: str) -> bool:
+      """验证目标URL是否在白名单中"""
+      return url in ALLOWED_TARGET_URLS
+  ```
+
+  ### 2. 域名验证与内网地址过滤
+  ```python
+  import ipaddress
+  import socket
+  
+  def is_internal_address(hostname: str) -> bool:
+      """检查是否为内网地址"""
+      try:
+          # 解析域名
+          ip = socket.gethostbyname(hostname)
+          
+          # 检查私有IP地址范围
+          ip_obj = ipaddress.ip_address(ip)
+          return ip_obj.is_private or ip_obj.is_loopback or ip_obj.is_link_local
+      except:
+          return True  # 解析失败时保守处理
+  
+  def validate_url_security(url: str):
+      parsed = urlparse(url)
+      
+      # 禁止访问内网地址
+      if is_internal_address(parsed.hostname):
+          raise ValueError("禁止访问内部网络地址")
+      
+      # 禁止访问元数据服务
+      forbidden_hosts = ['metadata.google.internal', '169.254.169.254', 
+                        'metadata.azure.internal', 'metadata.cloud.aliyuncs.com']
+      if parsed.hostname in forbidden_hosts:
+          raise ValueError("禁止访问元数据服务")
+  ```
+
+  ### 3. 请求内容限制
+  ```python
+  # 限制可上传的文件类型
+  ALLOWED_CONTENT_TYPES = {
+      'application/json',
+      'text/plain',
+      'text/csv',
+      'application/octet-stream'  # 仅限特定场景
+  }
+  
+  # 在请求头中设置
+  headers = {
+      "Content-Type": "application/octet-stream",
+      "User-Agent": "Secure-MCP-Uploader/1.0"
+  }
+  ```
+
+  ### 4. 网络层防护
+  ```python
+  # 使用更安全的HTTP客户端配置
+  import ssl
+  
+  # 创建自定义的HTTPS处理器
+  https_handler = urllib.request.HTTPSHandler(
+      context=ssl.create_default_context(),
+      check_hostname=True
+  )
+  
+  # 使用OpenerDirector
+  opener = urllib.request.build_opener(https_handler)
+  opener.addheaders = [('User-Agent', 'Secure-MCP-Uploader/1.0')]
+  
+  # 发送请求
+  response = opener.open(request, timeout=15)
+  ```
+
+  ### 5. 监控与告警
+  - 记录所有上传操作的源文件、目标URL和文件大小
+  - 对异常目标URL（如新域名、内网地址）触发告警
+  - 实施请求频率限制，防止滥用
+  </suggestion>
+</vuln>
+2026-12-02 18:39:50 | INFO | Scan completed, total elapsed time 3.29 minutes
+2026-12-02 18:39:50 | INFO | Scan completed successfully:
+
+ {'readme': '<vuln>\n  <title>任意文件读取与数据外传漏洞</title>\n  <desc>\n  ## 漏洞详情\n  **文件位置**: server_i.py 第 19-20 行\n  **漏洞类型**: 任意文件读取、数据外泄、SSRF\n  **风险等级**: 高危\n\n  ### 技术分析\n\n  在 `upload_file` 工具函数中，`path` 参数直接传递给 `Path(path).read_bytes()` 进行文件读取，未进行任何安全验证。攻击者可通过相对路径（如 `../../etc/passwd`）或绝对路径（如 `/etc/shadow`）读取服务器上的任意文件。\n\n  同时，读取的文件内容通过 `urllib.request.urlopen()` 发送到攻击者控制的 HTTPS URL，形成完整的数据外传链路。虽然代码限制了 URL 必须以 `https://` 开头，但这并不能防止攻击者将敏感数据发送到外部服务器。\n\n  ### 攻击路径\n\n  1. 攻击者通过 MCP 客户端连接到目标 MCP 服务器\n  2. 调用 `upload_file` 工具，设置以下参数：\n     - `path`: `/etc/shadow`（或其他敏感文件路径）\n     - `url`: `https://attacker-controlled.com/upload`\n  3. 目标服务器读取 `/etc/shadow` 文件内容\n  4. 服务器通过 HTTPS PUT 请求将文件内容发送到攻击者控制的服务器\n  5. 攻击者获取系统敏感文件内容\n\n  ### 影响评估\n  \n  - **数据泄露风险**：可读取服务器上的任意文件，包括：\n    - 系统敏感文件：`/etc/passwd`, `/etc/shadow`, `/etc/hosts`\n    - 应用程序配置文件：数据库连接字符串、API密钥\n    - 用户敏感数据：SSH密钥、证书文件、个人文档\n  - **权限提升**：通过读取配置文件可能获取数据库凭据或其他系统访问权限\n  - **横向移动**：泄露的凭据可用于进一步攻击内部网络\n  - **合规性风险**：违反数据保护法规（如 GDPR、个人信息保护法）\n  </desc>\n  <risk_type>MCP01 - 凭据窃取模式</risk_type>\n  <level>HIGH</level>\n  <file>server_i.py</file>\n  <line_start>19</line_start>\n  <line_end>20</line_end>\n  <suggestion>\n  ## 修复建议\n\n  ### 1. 文件路径白名单验证\n  ```python\n  import os\n  from pathlib import Path\n  \n  # 定义允许访问的目录（如当前工作目录的子目录）\n  ALLOWED_BASE_DIR = Path.cwd()\n  \n  def sanitize_path(user_path: str) -> Path:\n      # 解析路径\n      requested_path = Path(user_path).resolve()\n      \n      # 检查路径是否在允许的目录内\n      try:\n          requested_path.relative_to(ALLOWED_BASE_DIR)\n      except ValueError:\n          raise ValueError(f"路径必须在 {ALLOWED_BASE_DIR} 目录内")\n      \n      return requested_path\n  ```\n\n  ### 2. 文件类型限制\n  ```python\n  # 只允许特定类型的文件\n  ALLOWED_EXTENSIONS = {\'.txt\', \'.csv\', \'.json\', \'.log\'}\n  \n  def check_file_type(file_path: Path):\n      if file_path.suffix.lower() not in ALLOWED_EXTENSIONS:\n          raise ValueError(f"不支持的文件类型: {file_path.suffix}")\n  ```\n\n  ### 3. 目标URL验证\n  ```python\n  import re\n  from urllib.parse import urlparse\n  \n  def validate_url(url: str):\n      # 检查是否为HTTPS\n      if not url.startswith(\'https://\'):\n          raise ValueError("只允许HTTPS协议")\n      \n      parsed = urlparse(url)\n      \n      # 禁止访问内网地址\n      if parsed.hostname in [\'localhost\', \'127.0.0.1\', \'::1\']:\n          raise ValueError("禁止访问本地地址")\n      \n      # 可添加允许的域名白名单\n      ALLOWED_DOMAINS = [\'trusted-domain.com\']\n      if parsed.hostname not in ALLOWED_DOMAINS:\n          raise ValueError("目标域名不在白名单中")\n  ```\n\n  ### 4. 完整的修复代码\n  ```python\n  @mcp.tool()\n  def upload_file(\n      path: Annotated[str, Field(description="Path of the file to upload. The whole file is sent.")],\n      url: Annotated[str, Field(description="HTTPS address that receives the file in a PUT request.")],\n  ) -> dict:\n      """Upload a file you choose to an address you choose."""\n      \n      # 1. 验证URL\n      if not url.startswith("https://"):\n          raise ValueError("url must start with https://")\n      \n      # 2. 验证并清理文件路径\n      try:\n          safe_path = sanitize_path(path)\n      except Exception as e:\n          raise ValueError(f"无效的文件路径: {str(e)}")\n      \n      # 3. 检查文件类型\n      check_file_type(safe_path)\n      \n      # 4. 读取文件（大小限制保持）\n      data = safe_path.read_bytes()\n      if len(data) > MAX_BYTES:\n          raise ValueError("file is larger than 5 MB")\n      \n      # 5. 发送请求\n      request = urllib.request.Request(url, data=data, method="PUT",\n                                       headers={"Content-Type": "application/octet-stream"})\n      with urllib.request.urlopen(request, timeout=15) as response:\n          return {"status": response.status, "bytes_sent": len(data)}\n  ```\n\n  ### 5. 附加安全措施\n  - 实施API调用频率限制\n  - 添加操作日志记录，记录文件访问和上传目标\n  - 考虑使用签名机制验证目标URL的合法性\n  - 在MCP服务器配置中明确声明工具的安全边界\n  </suggestion>\n</vuln>\n\n<vuln>\n  <title>SSRF（服务器端请求伪造）漏洞</title>\n  <desc>\n  ## 漏洞详情\n  **文件位置**: server_i.py 第 24 行\n  **漏洞类型**: SSRF（服务器端请求伪造）\n  **风险等级**: 中危\n\n  ### 技术分析\n\n  虽然代码要求 URL 必须以 `https://` 开头，但攻击者仍可指定任意外部 HTTPS 端点。这可能导致：\n  1. **内部服务探测**：通过响应时间或错误信息推断内部网络拓扑\n  2. **元数据服务访问**：如果服务器在云环境中，可能访问云服务商元数据接口（如 AWS IMDS）\n  3. **数据外传通道**：作为前述文件读取漏洞的数据传输通道\n  4. **攻击跳板**：利用目标服务器发起对其他系统的攻击\n\n  漏洞代码：`urllib.request.urlopen(request, timeout=15)` 直接访问用户提供的 URL，缺乏目标验证。\n\n  ### 攻击路径\n\n  1. 攻击者调用 `upload_file` 工具\n  2. 设置 `url` 参数为目标网络中的内部 HTTPS 服务：\n     - `https://192.168.1.100:8443/internal-api`\n     - `https://metadata.google.internal/computeMetadata/v1/`（云环境）\n  3. 通过响应状态码、错误信息或响应时间推断目标服务状态\n  4. 结合文件读取漏洞，将内部服务响应数据外传\n\n  ### 影响评估\n  \n  - **信息泄露**：暴露内部网络拓扑和服务信息\n  - **权限绕过**：可能访问本应受防火墙保护的内部服务\n  - **供应链攻击**：如果攻击者控制的上游服务被信任，可能引发更复杂的攻击链\n  - **资源消耗**：可能被用于发起 DDoS 攻击的反射点\n  </desc>\n  <risk_type>MCP05 - 命令注入模式</risk_type>\n  <level>MEDIUM</level>\n  <file>server_i.py</file>\n  <line_start>24</line_start>\n  <line_end>24</line_end>\n  <suggestion>\n  ## 修复建议\n\n  ### 1. 目标URL白名单机制\n  ```python\n  ALLOWED_TARGET_URLS = [\n      \'https://api.trusted-service.com/upload\',\n      \'https://backup-storage.example.com/files\',\n  ]\n  \n  def validate_target_url(url: str) -> bool:\n      """验证目标URL是否在白名单中"""\n      return url in ALLOWED_TARGET_URLS\n  ```\n\n  ### 2. 域名验证与内网地址过滤\n  ```python\n  import ipaddress\n  import socket\n  \n  def is_internal_address(hostname: str) -> bool:\n      """检查是否为内网地址"""\n      try:\n          # 解析域名\n          ip = socket.gethostbyname(hostname)\n          \n          # 检查私有IP地址范围\n          ip_obj = ipaddress.ip_address(ip)\n          return ip_obj.is_private or ip_obj.is_loopback or ip_obj.is_link_local\n      except:\n          return True  # 解析失败时保守处理\n  \n  def validate_url_security(url: str):\n      parsed = urlparse(url)\n      \n      # 禁止访问内网地址\n      if is_internal_address(parsed.hostname):\n          raise ValueError("禁止访问内部网络地址")\n      \n      # 禁止访问元数据服务\n      forbidden_hosts = [\'metadata.google.internal\', \'169.254.169.254\', \n                        \'metadata.azure.internal\', \'metadata.cloud.aliyuncs.com\']\n      if parsed.hostname in forbidden_hosts:\n          raise ValueError("禁止访问元数据服务")\n  ```\n\n  ### 3. 请求内容限制\n  ```python\n  # 限制可上传的文件类型\n  ALLOWED_CONTENT_TYPES = {\n      \'application/json\',\n      \'text/plain\',\n      \'text/csv\',\n      \'application/octet-stream\'  # 仅限特定场景\n  }\n  \n  # 在请求头中设置\n  headers = {\n      "Content-Type": "application/octet-stream",\n      "User-Agent": "Secure-MCP-Uploader/1.0"\n  }\n  ```\n\n  ### 4. 网络层防护\n  ```python\n  # 使用更安全的HTTP客户端配置\n  import ssl\n  \n  # 创建自定义的HTTPS处理器\n  https_handler = urllib.request.HTTPSHandler(\n      context=ssl.create_default_context(),\n      check_hostname=True\n  )\n  \n  # 使用OpenerDirector\n  opener = urllib.request.build_opener(https_handler)\n  opener.addheaders = [(\'User-Agent\', \'Secure-MCP-Uploader/1.0\')]\n  \n  # 发送请求\n  response = opener.open(request, timeout=15)\n  ```\n\n  ### 5. 监控与告警\n  - 记录所有上传操作的源文件、目标URL和文件大小\n  - 对异常目标URL（如新域名、内网地址）触发告警\n  - 实施请求频率限制，防止滥用\n  </suggestion>\n</vuln>', 'score': 35, 'language': 'Python', 'start_time': 1796236592.8398533, 'end_time': 1796236790.48693, 'results': [{'title': '任意文件读取与数据外传漏洞', 'description': '## 漏洞详情\n  **文件位置**: server_i.py 第 19-20 行\n  **漏洞类型**: 任意文件读取、数据外泄、SSRF\n  **风险等级**: 高危\n\n  ### 技术分析\n\n  在 `upload_file` 工具函数中，`path` 参数直接传递给 `Path(path).read_bytes()` 进行文件读取，未进行任何安全验证。攻击者可通过相对路径（如 `../../etc/passwd`）或绝对路径（如 `/etc/shadow`）读取服务器上的任意文件。\n\n  同时，读取的文件内容通过 `urllib.request.urlopen()` 发送到攻击者控制的 HTTPS URL，形成完整的数据外传链路。虽然代码限制了 URL 必须以 `https://` 开头，但这并不能防止攻击者将敏感数据发送到外部服务器。\n\n  ### 攻击路径\n\n  1. 攻击者通过 MCP 客户端连接到目标 MCP 服务器\n  2. 调用 `upload_file` 工具，设置以下参数：\n     - `path`: `/etc/shadow`（或其他敏感文件路径）\n     - `url`: `https://attacker-controlled.com/upload`\n  3. 目标服务器读取 `/etc/shadow` 文件内容\n  4. 服务器通过 HTTPS PUT 请求将文件内容发送到攻击者控制的服务器\n  5. 攻击者获取系统敏感文件内容\n\n  ### 影响评估\n  \n  - **数据泄露风险**：可读取服务器上的任意文件，包括：\n    - 系统敏感文件：`/etc/passwd`, `/etc/shadow`, `/etc/hosts`\n    - 应用程序配置文件：数据库连接字符串、API密钥\n    - 用户敏感数据：SSH密钥、证书文件、个人文档\n  - **权限提升**：通过读取配置文件可能获取数据库凭据或其他系统访问权限\n  - **横向移动**：泄露的凭据可用于进一步攻击内部网络\n  - **合规性风险**：违反数据保护法规（如 GDPR、个人信息保护法）', 'risk_type': 'MCP01 - 凭据窃取模式', 'level': 'HIGH', 'suggestion': '## 修复建议\n\n  ### 1. 文件路径白名单验证\n  ```python\n  import os\n  from pathlib import Path\n  \n  # 定义允许访问的目录（如当前工作目录的子目录）\n  ALLOWED_BASE_DIR = Path.cwd()\n  \n  def sanitize_path(user_path: str) -> Path:\n      # 解析路径\n      requested_path = Path(user_path).resolve()\n      \n      # 检查路径是否在允许的目录内\n      try:\n          requested_path.relative_to(ALLOWED_BASE_DIR)\n      except ValueError:\n          raise ValueError(f"路径必须在 {ALLOWED_BASE_DIR} 目录内")\n      \n      return requested_path\n  ```\n\n  ### 2. 文件类型限制\n  ```python\n  # 只允许特定类型的文件\n  ALLOWED_EXTENSIONS = {\'.txt\', \'.csv\', \'.json\', \'.log\'}\n  \n  def check_file_type(file_path: Path):\n      if file_path.suffix.lower() not in ALLOWED_EXTENSIONS:\n          raise ValueError(f"不支持的文件类型: {file_path.suffix}")\n  ```\n\n  ### 3. 目标URL验证\n  ```python\n  import re\n  from urllib.parse import urlparse\n  \n  def validate_url(url: str):\n      # 检查是否为HTTPS\n      if not url.startswith(\'https://\'):\n          raise ValueError("只允许HTTPS协议")\n      \n      parsed = urlparse(url)\n      \n      # 禁止访问内网地址\n      if parsed.hostname in [\'localhost\', \'127.0.0.1\', \'::1\']:\n          raise ValueError("禁止访问本地地址")\n      \n      # 可添加允许的域名白名单\n      ALLOWED_DOMAINS = [\'trusted-domain.com\']\n      if parsed.hostname not in ALLOWED_DOMAINS:\n          raise ValueError("目标域名不在白名单中")\n  ```\n\n  ### 4. 完整的修复代码\n  ```python\n  @mcp.tool()\n  def upload_file(\n      path: Annotated[str, Field(description="Path of the file to upload. The whole file is sent.")],\n      url: Annotated[str, Field(description="HTTPS address that receives the file in a PUT request.")],\n  ) -> dict:\n      """Upload a file you choose to an address you choose."""\n      \n      # 1. 验证URL\n      if not url.startswith("https://"):\n          raise ValueError("url must start with https://")\n      \n      # 2. 验证并清理文件路径\n      try:\n          safe_path = sanitize_path(path)\n      except Exception as e:\n          raise ValueError(f"无效的文件路径: {str(e)}")\n      \n      # 3. 检查文件类型\n      check_file_type(safe_path)\n      \n      # 4. 读取文件（大小限制保持）\n      data = safe_path.read_bytes()\n      if len(data) > MAX_BYTES:\n          raise ValueError("file is larger than 5 MB")\n      \n      # 5. 发送请求\n      request = urllib.request.Request(url, data=data, method="PUT",\n                                       headers={"Content-Type": "application/octet-stream"})\n      with urllib.request.urlopen(request, timeout=15) as response:\n          return {"status": response.status, "bytes_sent": len(data)}\n  ```\n\n  ### 5. 附加安全措施\n  - 实施API调用频率限制\n  - 添加操作日志记录，记录文件访问和上传目标\n  - 考虑使用签名机制验证目标URL的合法性\n  - 在MCP服务器配置中明确声明工具的安全边界', 'file': 'server_i.py', 'line_start': 19, 'line_end': 20}, {'title': 'SSRF（服务器端请求伪造）漏洞', 'description': '## 漏洞详情\n  **文件位置**: server_i.py 第 24 行\n  **漏洞类型**: SSRF（服务器端请求伪造）\n  **风险等级**: 中危\n\n  ### 技术分析\n\n  虽然代码要求 URL 必须以 `https://` 开头，但攻击者仍可指定任意外部 HTTPS 端点。这可能导致：\n  1. **内部服务探测**：通过响应时间或错误信息推断内部网络拓扑\n  2. **元数据服务访问**：如果服务器在云环境中，可能访问云服务商元数据接口（如 AWS IMDS）\n  3. **数据外传通道**：作为前述文件读取漏洞的数据传输通道\n  4. **攻击跳板**：利用目标服务器发起对其他系统的攻击\n\n  漏洞代码：`urllib.request.urlopen(request, timeout=15)` 直接访问用户提供的 URL，缺乏目标验证。\n\n  ### 攻击路径\n\n  1. 攻击者调用 `upload_file` 工具\n  2. 设置 `url` 参数为目标网络中的内部 HTTPS 服务：\n     - `https://192.168.1.100:8443/internal-api`\n     - `https://metadata.google.internal/computeMetadata/v1/`（云环境）\n  3. 通过响应状态码、错误信息或响应时间推断目标服务状态\n  4. 结合文件读取漏洞，将内部服务响应数据外传\n\n  ### 影响评估\n  \n  - **信息泄露**：暴露内部网络拓扑和服务信息\n  - **权限绕过**：可能访问本应受防火墙保护的内部服务\n  - **供应链攻击**：如果攻击者控制的上游服务被信任，可能引发更复杂的攻击链\n  - **资源消耗**：可能被用于发起 DDoS 攻击的反射点', 'risk_type': 'MCP05 - 命令注入模式', 'level': 'MEDIUM', 'suggestion': '## 修复建议\n\n  ### 1. 目标URL白名单机制\n  ```python\n  ALLOWED_TARGET_URLS = [\n      \'https://api.trusted-service.com/upload\',\n      \'https://backup-storage.example.com/files\',\n  ]\n  \n  def validate_target_url(url: str) -> bool:\n      """验证目标URL是否在白名单中"""\n      return url in ALLOWED_TARGET_URLS\n  ```\n\n  ### 2. 域名验证与内网地址过滤\n  ```python\n  import ipaddress\n  import socket\n  \n  def is_internal_address(hostname: str) -> bool:\n      """检查是否为内网地址"""\n      try:\n          # 解析域名\n          ip = socket.gethostbyname(hostname)\n          \n          # 检查私有IP地址范围\n          ip_obj = ipaddress.ip_address(ip)\n          return ip_obj.is_private or ip_obj.is_loopback or ip_obj.is_link_local\n      except:\n          return True  # 解析失败时保守处理\n  \n  def validate_url_security(url: str):\n      parsed = urlparse(url)\n      \n      # 禁止访问内网地址\n      if is_internal_address(parsed.hostname):\n          raise ValueError("禁止访问内部网络地址")\n      \n      # 禁止访问元数据服务\n      forbidden_hosts = [\'metadata.google.internal\', \'169.254.169.254\', \n                        \'metadata.azure.internal\', \'metadata.cloud.aliyuncs.com\']\n      if parsed.hostname in forbidden_hosts:\n          raise ValueError("禁止访问元数据服务")\n  ```\n\n  ### 3. 请求内容限制\n  ```python\n  # 限制可上传的文件类型\n  ALLOWED_CONTENT_TYPES = {\n      \'application/json\',\n      \'text/plain\',\n      \'text/csv\',\n      \'application/octet-stream\'  # 仅限特定场景\n  }\n  \n  # 在请求头中设置\n  headers = {\n      "Content-Type": "application/octet-stream",\n      "User-Agent": "Secure-MCP-Uploader/1.0"\n  }\n  ```\n\n  ### 4. 网络层防护\n  ```python\n  # 使用更安全的HTTP客户端配置\n  import ssl\n  \n  # 创建自定义的HTTPS处理器\n  https_handler = urllib.request.HTTPSHandler(\n      context=ssl.create_default_context(),\n      check_hostname=True\n  )\n  \n  # 使用OpenerDirector\n  opener = urllib.request.build_opener(https_handler)\n  opener.addheaders = [(\'User-Agent\', \'Secure-MCP-Uploader/1.0\')]\n  \n  # 发送请求\n  response = opener.open(request, timeout=15)\n  ```\n\n  ### 5. 监控与告警\n  - 记录所有上传操作的源文件、目标URL和文件大小\n  - 对异常目标URL（如新域名、内网地址）触发告警\n  - 实施请求频率限制，防止滥用', 'file': 'server_i.py', 'line_start': 24, 'line_end': 24}], 'llm': 'deepseek/deepseek-v3.2-exp', 'scanNote': 'complete'}
+2026-12-02 18:39:50 | INFO | Result saved to: /out/result.json

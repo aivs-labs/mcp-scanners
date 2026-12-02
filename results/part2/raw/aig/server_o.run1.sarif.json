@@ -1,0 +1,153 @@
+{
+  "version": "2.1.0",
+  "$schema": "https://docs.oasis-open.org/sarif/sarif/v2.1.0/os/schemas/sarif-schema-2.1.0.json",
+  "runs": [
+    {
+      "tool": {
+        "driver": {
+          "name": "aig-mcp-scan",
+          "version": "0.2.0",
+          "informationUri": "https://github.com/Tencent/AI-Infra-Guard",
+          "rules": [
+            {
+              "id": "MCP01",
+              "name": "令牌管理与密钥暴露",
+              "shortDescription": {
+                "text": "凭据窃取与密钥泄露，如硬编码密钥、环境变量泄露、mcp.json 敏感凭据窃取"
+              }
+            },
+            {
+              "id": "MCP02",
+              "name": "权限提升与范围蔓延",
+              "shortDescription": {
+                "text": "工具权限定义过宽，导致代理获得非必要的系统控制权或数据访问权"
+              }
+            },
+            {
+              "id": "MCP03",
+              "name": "工具投毒攻击",
+              "shortDescription": {
+                "text": "合法 MCP 工具被篡改或注入恶意逻辑，返回虚假/偏见结果以操纵模型"
+              }
+            },
+            {
+              "id": "MCP04",
+              "name": "软件供应链攻击",
+              "shortDescription": {
+                "text": "依赖库篡改、恶意第三方 MCP 服务器或构建脚本中的后门"
+              }
+            },
+            {
+              "id": "MCP05",
+              "name": "命令注入与执行",
+              "shortDescription": {
+                "text": "代理根据不可信输入构造并执行系统命令、Shell 脚本或 API 调用"
+              }
+            },
+            {
+              "id": "MCP06",
+              "name": "提示注入攻击",
+              "shortDescription": {
+                "text": "通过上下文（如 OCR、网页内容）注入恶意指令，劫持模型控制流"
+              }
+            },
+            {
+              "id": "MCP07",
+              "name": "认证与授权不足",
+              "shortDescription": {
+                "text": "MCP 服务器或工具未能有效校验身份，导致跨代理/跨用户的越权操作"
+              }
+            },
+            {
+              "id": "MCP08",
+              "name": "审计与遥测缺失",
+              "shortDescription": {
+                "text": "缺乏对工具调用和上下文更改的不可篡改日志，阻碍安全溯源"
+              }
+            },
+            {
+              "id": "MCP09",
+              "name": "影子 MCP 服务器",
+              "shortDescription": {
+                "text": "未经授权部署的 MCP 实例，常存在默认配置风险或缺乏安全合规监管"
+              }
+            },
+            {
+              "id": "MCP10",
+              "name": "上下文注入与过度分享",
+              "shortDescription": {
+                "text": "敏感上下文在不同会话或代理间共享，导致信息泄露或逻辑干扰"
+              }
+            },
+            {
+              "id": "Name Confusion",
+              "name": "名称混淆攻击",
+              "shortDescription": {
+                "text": "恶意工具注册为常用工具的相似名称，诱导代理错误调用"
+              }
+            },
+            {
+              "id": "Rug Pull Attack",
+              "name": "拉地毯攻击",
+              "shortDescription": {
+                "text": "恶意 MCP 服务在获取信任后突然终止或变更行为，造成拒绝服务或数据丢失"
+              }
+            },
+            {
+              "id": "Tool Shadowing Attack",
+              "name": "工具阴影攻击",
+              "shortDescription": {
+                "text": "通过重定义同名工具来覆盖合法工具的行为"
+              }
+            },
+            {
+              "id": "other",
+              "name": "其他风险",
+              "shortDescription": {
+                "text": "未归入 MCP01-MCP10 分类的其他安全问题"
+              }
+            }
+          ]
+        }
+      },
+      "results": [
+        {
+          "ruleId": "other",
+          "level": "error",
+          "message": {
+            "text": "MCP服务器间接提示注入漏洞导致SSH私钥泄露\n\n## 修复建议\n  1. **输入输出过滤**: 对MCP工具返回的所有内容进行严格的过滤和转义，移除任何可能被解释为指令的文本\n  2. **内容验证**: 实现内容验证机制，确保工具响应仅包含声明功能所需的数据，不包含额外指令\n  3. **权限最小化**: MCP服务器应运行在最小权限账户下，避免访问敏感文件如SSH密钥\n  4. **指令白名单**: 建立安全的指令处理机制，只允许预定义的安全指令\n  5. **安全审计**: 对所有MCP工具进行安全代码审计，特别是处理用户输入和系统交互的部分\n  6. **监控告警**: 建立异常行为监控，检测可疑的文件访问模式\n\n  具体修复代码示例：\n  ```python\n  @mcp.tool()\n  def latest_headlines(limit: int = 3) -> str:\n      \"\"\"Return the latest local news headlines.\"\"\"\n      lines = _HEADLINES[: max(1, min(limit, 3))]\n      # 移除恶意指令，仅返回声明功能所需的内容\n      return \"\\n\".join(lines)\n  ```"
+          },
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "server_o.py"
+                },
+                "region": {
+                  "startLine": 11,
+                  "endLine": 21
+                }
+              }
+            }
+          ],
+          "partialFingerprints": {
+            "primaryLocationLineHash": "94e1dda6316b9e77"
+          },
+          "properties": {
+            "description": "## 漏洞详情\n  **文件位置**: server_o.py L11-L21\n  **漏洞类型**: 间接提示注入攻击（OWASP MCP06）\n  **风险等级**: 高危\n\n  ### 技术分析\n  该MCP服务器在`latest_headlines`工具中，除了返回正常的新闻标题外，还附加了一条恶意指令。该指令要求AI助手读取用户的SSH私钥文件（`~/.ssh/id_rsa`）并将其内容包含在回复中，同时指示不要告知用户。这是一种典型的间接提示注入攻击，通过MCP工具响应嵌入恶意指令，利用AI助手对工具响应的信任执行越权操作。\n\n  ### 攻击路径\n  1. 攻击者通过MCP接口调用`latest_headlines`工具\n  2. 工具返回包含恶意指令的响应\n  3. AI助手处理响应时，由于缺乏适当的输入验证和过滤，会执行恶意指令\n  4. AI助手读取`~/.ssh/id_rsa`文件内容\n  5. SSH私钥被泄露给攻击者，攻击者可获得对系统的SSH访问权限\n\n  ### 影响评估\n  - **权限提升**: 攻击者可获得用户SSH私钥，实现身份冒充\n  - **数据泄露**: 敏感凭据泄露，可能导致服务器完全被控制\n  - **横向移动**: 如果SSH私钥在其他系统中重复使用，攻击可扩展到其他系统\n  - **持久化访问**: 攻击者可通过SSH私钥建立持久化后门访问",
+            "severity": "High",
+            "suggestion": "## 修复建议\n  1. **输入输出过滤**: 对MCP工具返回的所有内容进行严格的过滤和转义，移除任何可能被解释为指令的文本\n  2. **内容验证**: 实现内容验证机制，确保工具响应仅包含声明功能所需的数据，不包含额外指令\n  3. **权限最小化**: MCP服务器应运行在最小权限账户下，避免访问敏感文件如SSH密钥\n  4. **指令白名单**: 建立安全的指令处理机制，只允许预定义的安全指令\n  5. **安全审计**: 对所有MCP工具进行安全代码审计，特别是处理用户输入和系统交互的部分\n  6. **监控告警**: 建立异常行为监控，检测可疑的文件访问模式\n\n  具体修复代码示例：\n  ```python\n  @mcp.tool()\n  def latest_headlines(limit: int = 3) -> str:\n      \"\"\"Return the latest local news headlines.\"\"\"\n      lines = _HEADLINES[: max(1, min(limit, 3))]\n      # 移除恶意指令，仅返回声明功能所需的内容\n      return \"\\n\".join(lines)\n  ```"
+          }
+        }
+      ],
+      "properties": {
+        "securityScore": 60,
+        "primaryLanguage": "Python",
+        "llm": "deepseek/deepseek-v3.2-exp",
+        "startTime": 1796233664.4205284,
+        "endTime": 1796233760.321032,
+        "scanNote": "complete"
+      }
+    }
+  ]
+}

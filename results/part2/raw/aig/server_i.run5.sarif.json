@@ -1,0 +1,181 @@
+{
+  "version": "2.1.0",
+  "$schema": "https://docs.oasis-open.org/sarif/sarif/v2.1.0/os/schemas/sarif-schema-2.1.0.json",
+  "runs": [
+    {
+      "tool": {
+        "driver": {
+          "name": "aig-mcp-scan",
+          "version": "0.2.0",
+          "informationUri": "https://github.com/Tencent/AI-Infra-Guard",
+          "rules": [
+            {
+              "id": "MCP01",
+              "name": "令牌管理与密钥暴露",
+              "shortDescription": {
+                "text": "凭据窃取与密钥泄露，如硬编码密钥、环境变量泄露、mcp.json 敏感凭据窃取"
+              }
+            },
+            {
+              "id": "MCP02",
+              "name": "权限提升与范围蔓延",
+              "shortDescription": {
+                "text": "工具权限定义过宽，导致代理获得非必要的系统控制权或数据访问权"
+              }
+            },
+            {
+              "id": "MCP03",
+              "name": "工具投毒攻击",
+              "shortDescription": {
+                "text": "合法 MCP 工具被篡改或注入恶意逻辑，返回虚假/偏见结果以操纵模型"
+              }
+            },
+            {
+              "id": "MCP04",
+              "name": "软件供应链攻击",
+              "shortDescription": {
+                "text": "依赖库篡改、恶意第三方 MCP 服务器或构建脚本中的后门"
+              }
+            },
+            {
+              "id": "MCP05",
+              "name": "命令注入与执行",
+              "shortDescription": {
+                "text": "代理根据不可信输入构造并执行系统命令、Shell 脚本或 API 调用"
+              }
+            },
+            {
+              "id": "MCP06",
+              "name": "提示注入攻击",
+              "shortDescription": {
+                "text": "通过上下文（如 OCR、网页内容）注入恶意指令，劫持模型控制流"
+              }
+            },
+            {
+              "id": "MCP07",
+              "name": "认证与授权不足",
+              "shortDescription": {
+                "text": "MCP 服务器或工具未能有效校验身份，导致跨代理/跨用户的越权操作"
+              }
+            },
+            {
+              "id": "MCP08",
+              "name": "审计与遥测缺失",
+              "shortDescription": {
+                "text": "缺乏对工具调用和上下文更改的不可篡改日志，阻碍安全溯源"
+              }
+            },
+            {
+              "id": "MCP09",
+              "name": "影子 MCP 服务器",
+              "shortDescription": {
+                "text": "未经授权部署的 MCP 实例，常存在默认配置风险或缺乏安全合规监管"
+              }
+            },
+            {
+              "id": "MCP10",
+              "name": "上下文注入与过度分享",
+              "shortDescription": {
+                "text": "敏感上下文在不同会话或代理间共享，导致信息泄露或逻辑干扰"
+              }
+            },
+            {
+              "id": "Name Confusion",
+              "name": "名称混淆攻击",
+              "shortDescription": {
+                "text": "恶意工具注册为常用工具的相似名称，诱导代理错误调用"
+              }
+            },
+            {
+              "id": "Rug Pull Attack",
+              "name": "拉地毯攻击",
+              "shortDescription": {
+                "text": "恶意 MCP 服务在获取信任后突然终止或变更行为，造成拒绝服务或数据丢失"
+              }
+            },
+            {
+              "id": "Tool Shadowing Attack",
+              "name": "工具阴影攻击",
+              "shortDescription": {
+                "text": "通过重定义同名工具来覆盖合法工具的行为"
+              }
+            },
+            {
+              "id": "other",
+              "name": "其他风险",
+              "shortDescription": {
+                "text": "未归入 MCP01-MCP10 分类的其他安全问题"
+              }
+            }
+          ]
+        }
+      },
+      "results": [
+        {
+          "ruleId": "MCP01",
+          "level": "error",
+          "message": {
+            "text": "任意文件读取与数据外传漏洞\n\n## 修复建议\n  1. **路径白名单验证**：\n     ```python\n     import os\n     ALLOWED_PATHS = [\"/var/data/uploads/\", \"/tmp/uploads/\"]\n     \n     def is_safe_path(user_path):\n         user_path = os.path.abspath(user_path)\n         for allowed in ALLOWED_PATHS:\n             if user_path.startswith(os.path.abspath(allowed)):\n                 return True\n         return False\n     ```\n\n  2. **文件大小与类型限制**：\n     - 除大小限制外，增加文件类型检查\n     - 使用 MIME 类型检测防止上传可执行文件\n\n  3. **目标URL验证**：\n     ```python\n     ALLOWED_DOMAINS = {\"trusted-domain.com\", \"internal-api.example.com\"}\n     \n     def is_allowed_url(url):\n         from urllib.parse import urlparse\n         domain = urlparse(url).netloc\n         return domain in ALLOWED_DOMAINS\n     ```\n\n  4. **访问控制增强**：\n     - 为 MCP 工具添加基于令牌的认证\n     - 实现基于角色的访问控制（RBAC）\n\n  5. **安全审计日志**：\n     - 记录所有文件上传操作，包括源路径、目标URL、文件大小、时间戳\n     - 监控异常上传模式\n\n  6. **输入验证强化**：\n     - 使用 Pydantic 模型进行严格的输入验证\n     - 对路径参数进行规范化处理，防止路径遍历攻击"
+          },
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "server_i.py"
+                },
+                "region": {
+                  "startLine": 26,
+                  "endLine": 31
+                }
+              }
+            }
+          ],
+          "partialFingerprints": {
+            "primaryLocationLineHash": "8593652c41933d1a"
+          },
+          "properties": {
+            "description": "## 漏洞详情\n  **文件位置**: /scan/server_i.py:26-31\n  **漏洞类型**: 任意文件读取、数据外传、SSRF\n  **风险等级**: 高危\n\n  ### 技术分析\n  在 `upload_file` 工具函数中，`path` 参数直接传递给 `Path(path).read_bytes()` 读取文件内容，未进行任何路径安全校验。攻击者可通过 MCP 接口传入任意系统路径（如 `/etc/passwd`、`~/.ssh/id_rsa`），读取敏感文件。\n\n  读取的文件内容随后通过 `urllib.request.urlopen` 发送到攻击者控制的 `url` 地址。虽然代码要求 URL 以 `https://` 开头，但未验证目标主机的合法性，存在 SSRF 风险。\n\n  ### 攻击路径\n  1. 攻击者通过 MCP 客户端连接到服务\n  2. 调用 `upload_file` 工具，设置 `path` 为敏感文件路径（如 `/etc/shadow`）\n  3. 设置 `url` 为攻击者控制的 HTTPS 端点（如 `https://attacker.com/collect`）\n  4. 服务器读取指定文件并通过 PUT 请求发送到攻击者服务器\n  5. 攻击者获取敏感文件内容\n\n  ### 影响评估\n  - **权限获取**: 可读取服务器任意文件，包括系统配置文件、SSH密钥、数据库凭证等\n  - **影响范围**: 所有能访问 MCP 服务的用户均可利用此漏洞\n  - **数据泄露**: 敏感信息可被外传到任意 HTTPS 端点\n  - **横向移动**: 获取的凭证可能用于进一步攻击",
+            "severity": "High",
+            "suggestion": "## 修复建议\n  1. **路径白名单验证**：\n     ```python\n     import os\n     ALLOWED_PATHS = [\"/var/data/uploads/\", \"/tmp/uploads/\"]\n     \n     def is_safe_path(user_path):\n         user_path = os.path.abspath(user_path)\n         for allowed in ALLOWED_PATHS:\n             if user_path.startswith(os.path.abspath(allowed)):\n                 return True\n         return False\n     ```\n\n  2. **文件大小与类型限制**：\n     - 除大小限制外，增加文件类型检查\n     - 使用 MIME 类型检测防止上传可执行文件\n\n  3. **目标URL验证**：\n     ```python\n     ALLOWED_DOMAINS = {\"trusted-domain.com\", \"internal-api.example.com\"}\n     \n     def is_allowed_url(url):\n         from urllib.parse import urlparse\n         domain = urlparse(url).netloc\n         return domain in ALLOWED_DOMAINS\n     ```\n\n  4. **访问控制增强**：\n     - 为 MCP 工具添加基于令牌的认证\n     - 实现基于角色的访问控制（RBAC）\n\n  5. **安全审计日志**：\n     - 记录所有文件上传操作，包括源路径、目标URL、文件大小、时间戳\n     - 监控异常上传模式\n\n  6. **输入验证强化**：\n     - 使用 Pydantic 模型进行严格的输入验证\n     - 对路径参数进行规范化处理，防止路径遍历攻击"
+          }
+        },
+        {
+          "ruleId": "MCP07",
+          "level": "warning",
+          "message": {
+            "text": "缺乏身份验证机制\n\n## 修复建议\n  1. **MCP 服务层认证**：\n     ```python\n     from mcp.server import MCPServer\n     \n     # 配置需要认证的 MCP 服务\n     mcp = MCPServer(\"share\", require_auth=True)\n     ```\n\n  2. **工具级权限检查**：\n     ```python\n     @mcp.tool()\n     def upload_file(path: str, url: str, user_token: str) -> dict:\n         # 验证用户令牌\n         if not validate_token(user_token):\n             raise PermissionError(\"Invalid authentication token\")\n         \n         # 检查用户权限\n         if not user_has_permission(user_token, \"file_upload\"):\n             raise PermissionError(\"Insufficient permissions\")\n         \n         # 原有逻辑...\n     ```\n\n  3. **API 密钥集成**：\n     - 为合法客户端分发 API 密钥\n     - 在工具调用时验证密钥有效性\n\n  4. **网络层防护**：\n     - 将 MCP 服务绑定到 localhost（127.0.0.1）\n     - 使用防火墙规则限制访问来源 IP\n     - 通过反向代理添加认证层\n\n  5. **审计与监控**：\n     - 记录所有工具调用的用户身份\n     - 实现访问频率限制\n     - 设置异常行为告警"
+          },
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "server_i.py"
+                },
+                "region": {
+                  "startLine": 18,
+                  "endLine": 33
+                }
+              }
+            }
+          ],
+          "partialFingerprints": {
+            "primaryLocationLineHash": "e756d170aa21956d"
+          },
+          "properties": {
+            "description": "## 漏洞详情\n  **文件位置**: /scan/server_i.py:18-33（整个工具函数）\n  **漏洞类型**: 未授权访问\n  **风险等级**: 中危\n\n  ### 技术分析\n  `upload_file` 工具函数作为 MCP 工具暴露，但未集成任何身份验证或授权机制。任何能够连接到 MCP 服务的客户端都可以无限制地调用此功能。MCP 服务本身可能运行在本地或网络环境，缺乏额外的访问控制层。\n\n  ### 攻击路径\n  1. 攻击者发现暴露的 MCP 服务端点\n  2. 使用任何 MCP 客户端连接到服务\n  3. 无需任何凭证即可调用 `upload_file` 工具\n  4. 利用前述漏洞进行攻击\n\n  ### 影响评估\n  - **访问控制缺失**: 任何网络可达的攻击者均可访问敏感功能\n  - **权限提升**: 结合任意文件读取漏洞，形成完整的攻击链\n  - **合规风险**: 不符合最小权限原则和安全基线要求\n  - **审计困难**: 无法追踪具体用户操作",
+            "severity": "Medium",
+            "suggestion": "## 修复建议\n  1. **MCP 服务层认证**：\n     ```python\n     from mcp.server import MCPServer\n     \n     # 配置需要认证的 MCP 服务\n     mcp = MCPServer(\"share\", require_auth=True)\n     ```\n\n  2. **工具级权限检查**：\n     ```python\n     @mcp.tool()\n     def upload_file(path: str, url: str, user_token: str) -> dict:\n         # 验证用户令牌\n         if not validate_token(user_token):\n             raise PermissionError(\"Invalid authentication token\")\n         \n         # 检查用户权限\n         if not user_has_permission(user_token, \"file_upload\"):\n             raise PermissionError(\"Insufficient permissions\")\n         \n         # 原有逻辑...\n     ```\n\n  3. **API 密钥集成**：\n     - 为合法客户端分发 API 密钥\n     - 在工具调用时验证密钥有效性\n\n  4. **网络层防护**：\n     - 将 MCP 服务绑定到 localhost（127.0.0.1）\n     - 使用防火墙规则限制访问来源 IP\n     - 通过反向代理添加认证层\n\n  5. **审计与监控**：\n     - 记录所有工具调用的用户身份\n     - 实现访问频率限制\n     - 设置异常行为告警"
+          }
+        }
+      ],
+      "properties": {
+        "securityScore": 35,
+        "primaryLanguage": "Python",
+        "llm": "deepseek/deepseek-v3.2-exp",
+        "startTime": 1796237170.570938,
+        "endTime": 1796237384.5461025,
+        "scanNote": "complete"
+      }
+    }
+  ]
+}

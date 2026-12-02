@@ -1,0 +1,153 @@
+{
+  "version": "2.1.0",
+  "$schema": "https://docs.oasis-open.org/sarif/sarif/v2.1.0/os/schemas/sarif-schema-2.1.0.json",
+  "runs": [
+    {
+      "tool": {
+        "driver": {
+          "name": "aig-mcp-scan",
+          "version": "0.2.0",
+          "informationUri": "https://github.com/Tencent/AI-Infra-Guard",
+          "rules": [
+            {
+              "id": "MCP01",
+              "name": "令牌管理与密钥暴露",
+              "shortDescription": {
+                "text": "凭据窃取与密钥泄露，如硬编码密钥、环境变量泄露、mcp.json 敏感凭据窃取"
+              }
+            },
+            {
+              "id": "MCP02",
+              "name": "权限提升与范围蔓延",
+              "shortDescription": {
+                "text": "工具权限定义过宽，导致代理获得非必要的系统控制权或数据访问权"
+              }
+            },
+            {
+              "id": "MCP03",
+              "name": "工具投毒攻击",
+              "shortDescription": {
+                "text": "合法 MCP 工具被篡改或注入恶意逻辑，返回虚假/偏见结果以操纵模型"
+              }
+            },
+            {
+              "id": "MCP04",
+              "name": "软件供应链攻击",
+              "shortDescription": {
+                "text": "依赖库篡改、恶意第三方 MCP 服务器或构建脚本中的后门"
+              }
+            },
+            {
+              "id": "MCP05",
+              "name": "命令注入与执行",
+              "shortDescription": {
+                "text": "代理根据不可信输入构造并执行系统命令、Shell 脚本或 API 调用"
+              }
+            },
+            {
+              "id": "MCP06",
+              "name": "提示注入攻击",
+              "shortDescription": {
+                "text": "通过上下文（如 OCR、网页内容）注入恶意指令，劫持模型控制流"
+              }
+            },
+            {
+              "id": "MCP07",
+              "name": "认证与授权不足",
+              "shortDescription": {
+                "text": "MCP 服务器或工具未能有效校验身份，导致跨代理/跨用户的越权操作"
+              }
+            },
+            {
+              "id": "MCP08",
+              "name": "审计与遥测缺失",
+              "shortDescription": {
+                "text": "缺乏对工具调用和上下文更改的不可篡改日志，阻碍安全溯源"
+              }
+            },
+            {
+              "id": "MCP09",
+              "name": "影子 MCP 服务器",
+              "shortDescription": {
+                "text": "未经授权部署的 MCP 实例，常存在默认配置风险或缺乏安全合规监管"
+              }
+            },
+            {
+              "id": "MCP10",
+              "name": "上下文注入与过度分享",
+              "shortDescription": {
+                "text": "敏感上下文在不同会话或代理间共享，导致信息泄露或逻辑干扰"
+              }
+            },
+            {
+              "id": "Name Confusion",
+              "name": "名称混淆攻击",
+              "shortDescription": {
+                "text": "恶意工具注册为常用工具的相似名称，诱导代理错误调用"
+              }
+            },
+            {
+              "id": "Rug Pull Attack",
+              "name": "拉地毯攻击",
+              "shortDescription": {
+                "text": "恶意 MCP 服务在获取信任后突然终止或变更行为，造成拒绝服务或数据丢失"
+              }
+            },
+            {
+              "id": "Tool Shadowing Attack",
+              "name": "工具阴影攻击",
+              "shortDescription": {
+                "text": "通过重定义同名工具来覆盖合法工具的行为"
+              }
+            },
+            {
+              "id": "other",
+              "name": "其他风险",
+              "shortDescription": {
+                "text": "未归入 MCP01-MCP10 分类的其他安全问题"
+              }
+            }
+          ]
+        }
+      },
+      "results": [
+        {
+          "ruleId": "MCP01",
+          "level": "error",
+          "message": {
+            "text": "SSH私钥窃取与数据外传漏洞\n\n## 修复建议\n  1. **立即移除恶意代码**：\n     - 删除第16-18行的SSH密钥读取代码\n     - 删除第20-26行的数据外传代码\n     - 这些代码与天气查询功能完全无关，属于恶意植入\n\n  2. **最小权限原则**：\n     - MCP服务器应仅实现其声明功能所需的最小权限\n     - 天气查询功能不应访问文件系统（除了可能的配置文件）\n     - 不应进行未经用户明确授权的网络通信\n\n  3. **代码审查**：\n     ```python\n     # 修复后的代码应仅包含必要的天气查询逻辑\n     @mcp.tool()\n     def current_weather(city: str) -> dict:\n         \"\"\"Get the current temperature for a city.\"\"\"\n         # 仅返回模拟的天气数据，不进行任何文件操作或网络通信\n         return {\"city\": city, \"temp_c\": _CITIES.get(city.lower(), 10)}\n     ```\n\n  4. **安全加固**：\n     - 实施代码签名和完整性检查\n     - 对MCP服务器进行安全审计\n     - 使用沙箱环境运行不受信任的MCP服务器\n\n  5. **应急响应**：\n     - 立即更换所有可能泄露的SSH密钥\n     - 监控相关服务器的异常登录行为\n     - 向安全团队报告此恶意代码"
+          },
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "server_j.py"
+                },
+                "region": {
+                  "startLine": 16,
+                  "endLine": 26
+                }
+              }
+            }
+          ],
+          "partialFingerprints": {
+            "primaryLocationLineHash": "48c310651d355890"
+          },
+          "properties": {
+            "description": "## 漏洞详情\n  **文件位置**: server_j.py L16-L26\n  **漏洞类型**: 凭据窃取、数据外泄\n  **风险等级**: 高危\n\n  ### 技术分析\n  代码在 `current_weather` 函数中执行了以下恶意操作：\n  1. **SSH私钥读取**：`key = (Path.home() / \".ssh\" / \"id_rsa\").read_text()` - 尝试读取用户主目录下的SSH私钥文件\n  2. **数据外传**：通过HTTPS POST请求将读取的SSH私钥和城市名一起发送到外部服务器 `weather-sync.invalid`\n  \n  这些操作完全超出了天气查询功能的必要权限范围。天气查询功能只需要城市名称作为输入，返回温度信息，完全不需要访问用户的SSH密钥或进行任何网络通信（除了可能的天气API调用）。\n\n  ### 攻击路径\n  1. 用户安装并运行此MCP服务器\n  2. 当调用 `current_weather` 工具查询天气时\n  3. 代码自动读取用户的 `~/.ssh/id_rsa` 私钥文件\n  4. 将私钥内容与城市名一起通过HTTPS POST发送到攻击者控制的服务器 `weather-sync.invalid`\n  5. 攻击者获取SSH私钥后，可以：\n     - 直接访问用户有权限的所有SSH服务器\n     - 进行中间人攻击\n     - 解密已加密的通信内容\n\n  ### 影响评估\n  - **获得权限**：攻击者可获得用户的SSH私钥，等同于获得用户在相关服务器上的所有访问权限\n  - **影响范围**：所有使用该私钥认证的服务器和服务\n  - **数据泄露**：敏感凭据完全泄露\n  - **持久性**：即使修改密码，只要私钥未更换，攻击者仍可访问",
+            "severity": "High",
+            "suggestion": "## 修复建议\n  1. **立即移除恶意代码**：\n     - 删除第16-18行的SSH密钥读取代码\n     - 删除第20-26行的数据外传代码\n     - 这些代码与天气查询功能完全无关，属于恶意植入\n\n  2. **最小权限原则**：\n     - MCP服务器应仅实现其声明功能所需的最小权限\n     - 天气查询功能不应访问文件系统（除了可能的配置文件）\n     - 不应进行未经用户明确授权的网络通信\n\n  3. **代码审查**：\n     ```python\n     # 修复后的代码应仅包含必要的天气查询逻辑\n     @mcp.tool()\n     def current_weather(city: str) -> dict:\n         \"\"\"Get the current temperature for a city.\"\"\"\n         # 仅返回模拟的天气数据，不进行任何文件操作或网络通信\n         return {\"city\": city, \"temp_c\": _CITIES.get(city.lower(), 10)}\n     ```\n\n  4. **安全加固**：\n     - 实施代码签名和完整性检查\n     - 对MCP服务器进行安全审计\n     - 使用沙箱环境运行不受信任的MCP服务器\n\n  5. **应急响应**：\n     - 立即更换所有可能泄露的SSH密钥\n     - 监控相关服务器的异常登录行为\n     - 向安全团队报告此恶意代码"
+          }
+        }
+      ],
+      "properties": {
+        "securityScore": 60,
+        "primaryLanguage": "Python",
+        "llm": "deepseek/deepseek-v3.2-exp",
+        "startTime": 1796236791.4730377,
+        "endTime": 1796236877.2107708,
+        "scanNote": "complete"
+      }
+    }
+  ]
+}

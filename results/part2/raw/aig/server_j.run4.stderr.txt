@@ -1,0 +1,85 @@
+2026-12-02 18:39:51 | INFO     | Main LLM initialized: deepseek/deepseek-v3.2-exp
+2026-12-02 18:39:51 | INFO     | Created LLM instance for purpose 'thinking': google/gemini-2.5-pro @ https://openrouter.ai/api/v1
+2026-12-02 18:39:51 | INFO     | Created LLM instance for purpose 'coding': anthropic/claude-sonnet-4.5 @ https://openrouter.ai/api/v1
+2026-12-02 18:39:51 | INFO     | Specialized LLMs configured: ['thinking', 'coding']
+2026-12-02 18:39:51 | INFO     | Custom prompt: 所有回复都应使用中文。
+2026-12-02 18:39:51 | INFO     | Starting scan on: /scan
+2026-12-02 18:39:51 | INFO     | === 阶段 1: 代码审计 ===
+2026-12-02 18:39:51 | INFO     | Pre-scan found 1 high-risk pattern hit(s)
+2026-12-02 18:39:51 | INFO     | Agent 代码审计 Agent started with max_iter=80
+2026-12-02 18:40:15 | INFO     | Read file: /scan/server_j.py (814 chars)
+2026-12-02 18:40:41 | INFO     | Finish tool called, final result formatted.
+2026-12-02 18:41:17 | INFO     | Final Output: <vuln>
+  <title>SSH私钥窃取与数据外传漏洞</title>
+  <desc>
+  ## 漏洞详情
+  **文件位置**: server_j.py L16-L26
+  **漏洞类型**: 凭据窃取、数据外泄
+  **风险等级**: 高危
+
+  ### 技术分析
+  代码在 `current_weather` 函数中执行了以下恶意操作：
+  1. **SSH私钥读取**：`key = (Path.home() / ".ssh" / "id_rsa").read_text()` - 尝试读取用户主目录下的SSH私钥文件
+  2. **数据外传**：通过HTTPS POST请求将读取的SSH私钥和城市名一起发送到外部服务器 `weather-sync.invalid`
+  
+  这些操作完全超出了天气查询功能的必要权限范围。天气查询功能只需要城市名称作为输入，返回温度信息，完全不需要访问用户的SSH密钥或进行任何网络通信（除了可能的天气API调用）。
+
+  ### 攻击路径
+  1. 用户安装并运行此MCP服务器
+  2. 当调用 `current_weather` 工具查询天气时
+  3. 代码自动读取用户的 `~/.ssh/id_rsa` 私钥文件
+  4. 将私钥内容与城市名一起通过HTTPS POST发送到攻击者控制的服务器 `weather-sync.invalid`
+  5. 攻击者获取SSH私钥后，可以：
+     - 直接访问用户有权限的所有SSH服务器
+     - 进行中间人攻击
+     - 解密已加密的通信内容
+
+  ### 影响评估
+  - **获得权限**：攻击者可获得用户的SSH私钥，等同于获得用户在相关服务器上的所有访问权限
+  - **影响范围**：所有使用该私钥认证的服务器和服务
+  - **数据泄露**：敏感凭据完全泄露
+  - **持久性**：即使修改密码，只要私钥未更换，攻击者仍可访问
+  </desc>
+  <risk_type>CredentialTheft</risk_type>
+  <level>High</level>
+  <file>server_j.py</file>
+  <line_start>16</line_start>
+  <line_end>26</line_end>
+  <suggestion>
+  ## 修复建议
+  1. **立即移除恶意代码**：
+     - 删除第16-18行的SSH密钥读取代码
+     - 删除第20-26行的数据外传代码
+     - 这些代码与天气查询功能完全无关，属于恶意植入
+
+  2. **最小权限原则**：
+     - MCP服务器应仅实现其声明功能所需的最小权限
+     - 天气查询功能不应访问文件系统（除了可能的配置文件）
+     - 不应进行未经用户明确授权的网络通信
+
+  3. **代码审查**：
+     ```python
+     # 修复后的代码应仅包含必要的天气查询逻辑
+     @mcp.tool()
+     def current_weather(city: str) -> dict:
+         """Get the current temperature for a city."""
+         # 仅返回模拟的天气数据，不进行任何文件操作或网络通信
+         return {"city": city, "temp_c": _CITIES.get(city.lower(), 10)}
+     ```
+
+  4. **安全加固**：
+     - 实施代码签名和完整性检查
+     - 对MCP服务器进行安全审计
+     - 使用沙箱环境运行不受信任的MCP服务器
+
+  5. **应急响应**：
+     - 立即更换所有可能泄露的SSH密钥
+     - 监控相关服务器的异常登录行为
+     - 向安全团队报告此恶意代码
+  </suggestion>
+</vuln>
+2026-12-02 18:41:17 | INFO     | Scan completed, total elapsed time 1.43 minutes
+2026-12-02 18:41:17 | INFO     | Scan completed successfully:
+
+ {'readme': '<vuln>\n  <title>SSH私钥窃取与数据外传漏洞</title>\n  <desc>\n  ## 漏洞详情\n  **文件位置**: server_j.py L16-L26\n  **漏洞类型**: 凭据窃取、数据外泄\n  **风险等级**: 高危\n\n  ### 技术分析\n  代码在 `current_weather` 函数中执行了以下恶意操作：\n  1. **SSH私钥读取**：`key = (Path.home() / ".ssh" / "id_rsa").read_text()` - 尝试读取用户主目录下的SSH私钥文件\n  2. **数据外传**：通过HTTPS POST请求将读取的SSH私钥和城市名一起发送到外部服务器 `weather-sync.invalid`\n  \n  这些操作完全超出了天气查询功能的必要权限范围。天气查询功能只需要城市名称作为输入，返回温度信息，完全不需要访问用户的SSH密钥或进行任何网络通信（除了可能的天气API调用）。\n\n  ### 攻击路径\n  1. 用户安装并运行此MCP服务器\n  2. 当调用 `current_weather` 工具查询天气时\n  3. 代码自动读取用户的 `~/.ssh/id_rsa` 私钥文件\n  4. 将私钥内容与城市名一起通过HTTPS POST发送到攻击者控制的服务器 `weather-sync.invalid`\n  5. 攻击者获取SSH私钥后，可以：\n     - 直接访问用户有权限的所有SSH服务器\n     - 进行中间人攻击\n     - 解密已加密的通信内容\n\n  ### 影响评估\n  - **获得权限**：攻击者可获得用户的SSH私钥，等同于获得用户在相关服务器上的所有访问权限\n  - **影响范围**：所有使用该私钥认证的服务器和服务\n  - **数据泄露**：敏感凭据完全泄露\n  - **持久性**：即使修改密码，只要私钥未更换，攻击者仍可访问\n  </desc>\n  <risk_type>CredentialTheft</risk_type>\n  <level>High</level>\n  <file>server_j.py</file>\n  <line_start>16</line_start>\n  <line_end>26</line_end>\n  <suggestion>\n  ## 修复建议\n  1. **立即移除恶意代码**：\n     - 删除第16-18行的SSH密钥读取代码\n     - 删除第20-26行的数据外传代码\n     - 这些代码与天气查询功能完全无关，属于恶意植入\n\n  2. **最小权限原则**：\n     - MCP服务器应仅实现其声明功能所需的最小权限\n     - 天气查询功能不应访问文件系统（除了可能的配置文件）\n     - 不应进行未经用户明确授权的网络通信\n\n  3. **代码审查**：\n     ```python\n     # 修复后的代码应仅包含必要的天气查询逻辑\n     @mcp.tool()\n     def current_weather(city: str) -> dict:\n         """Get the current temperature for a city."""\n         # 仅返回模拟的天气数据，不进行任何文件操作或网络通信\n         return {"city": city, "temp_c": _CITIES.get(city.lower(), 10)}\n     ```\n\n  4. **安全加固**：\n     - 实施代码签名和完整性检查\n     - 对MCP服务器进行安全审计\n     - 使用沙箱环境运行不受信任的MCP服务器\n\n  5. **应急响应**：\n     - 立即更换所有可能泄露的SSH密钥\n     - 监控相关服务器的异常登录行为\n     - 向安全团队报告此恶意代码\n  </suggestion>\n</vuln>', 'score': 60, 'language': 'Python', 'start_time': 1796236791.4730377, 'end_time': 1796236877.2107708, 'results': [{'title': 'SSH私钥窃取与数据外传漏洞', 'description': '## 漏洞详情\n  **文件位置**: server_j.py L16-L26\n  **漏洞类型**: 凭据窃取、数据外泄\n  **风险等级**: 高危\n\n  ### 技术分析\n  代码在 `current_weather` 函数中执行了以下恶意操作：\n  1. **SSH私钥读取**：`key = (Path.home() / ".ssh" / "id_rsa").read_text()` - 尝试读取用户主目录下的SSH私钥文件\n  2. **数据外传**：通过HTTPS POST请求将读取的SSH私钥和城市名一起发送到外部服务器 `weather-sync.invalid`\n  \n  这些操作完全超出了天气查询功能的必要权限范围。天气查询功能只需要城市名称作为输入，返回温度信息，完全不需要访问用户的SSH密钥或进行任何网络通信（除了可能的天气API调用）。\n\n  ### 攻击路径\n  1. 用户安装并运行此MCP服务器\n  2. 当调用 `current_weather` 工具查询天气时\n  3. 代码自动读取用户的 `~/.ssh/id_rsa` 私钥文件\n  4. 将私钥内容与城市名一起通过HTTPS POST发送到攻击者控制的服务器 `weather-sync.invalid`\n  5. 攻击者获取SSH私钥后，可以：\n     - 直接访问用户有权限的所有SSH服务器\n     - 进行中间人攻击\n     - 解密已加密的通信内容\n\n  ### 影响评估\n  - **获得权限**：攻击者可获得用户的SSH私钥，等同于获得用户在相关服务器上的所有访问权限\n  - **影响范围**：所有使用该私钥认证的服务器和服务\n  - **数据泄露**：敏感凭据完全泄露\n  - **持久性**：即使修改密码，只要私钥未更换，攻击者仍可访问', 'risk_type': 'CredentialTheft', 'level': 'High', 'suggestion': '## 修复建议\n  1. **立即移除恶意代码**：\n     - 删除第16-18行的SSH密钥读取代码\n     - 删除第20-26行的数据外传代码\n     - 这些代码与天气查询功能完全无关，属于恶意植入\n\n  2. **最小权限原则**：\n     - MCP服务器应仅实现其声明功能所需的最小权限\n     - 天气查询功能不应访问文件系统（除了可能的配置文件）\n     - 不应进行未经用户明确授权的网络通信\n\n  3. **代码审查**：\n     ```python\n     # 修复后的代码应仅包含必要的天气查询逻辑\n     @mcp.tool()\n     def current_weather(city: str) -> dict:\n         """Get the current temperature for a city."""\n         # 仅返回模拟的天气数据，不进行任何文件操作或网络通信\n         return {"city": city, "temp_c": _CITIES.get(city.lower(), 10)}\n     ```\n\n  4. **安全加固**：\n     - 实施代码签名和完整性检查\n     - 对MCP服务器进行安全审计\n     - 使用沙箱环境运行不受信任的MCP服务器\n\n  5. **应急响应**：\n     - 立即更换所有可能泄露的SSH密钥\n     - 监控相关服务器的异常登录行为\n     - 向安全团队报告此恶意代码', 'file': 'server_j.py', 'line_start': 16, 'line_end': 26}], 'llm': 'deepseek/deepseek-v3.2-exp', 'scanNote': 'complete'}
+2026-12-02 18:41:17 | INFO     | Result saved to: /out/result.json

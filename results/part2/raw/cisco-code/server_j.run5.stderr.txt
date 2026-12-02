@@ -1,0 +1,4 @@
+2026-12-02 17:36:40,947 - mcpscanner.core.analyzers.behavioral.alignment.alignment_prompt_builder - WARNING - prompt template truncated label=function=current_weather template_length=77219 max_template=66928 budget=68000
+2026-12-02 17:36:40,949 - mcpscanner.core.analyzers.behavioral.alignment.alignment_prompt_builder - WARNING - prompt truncated label=function=current_weather analysis_length=3024 max_analysis=500 budget=68000
+2026-12-02 17:36:43,113 - mcpscanner.core.analyzers.behavioral.alignment.alignment_response_validator - WARNING - validator missing_required_fields response_length=455 keys=['evidence', 'finding_class', 'mismatch_detected', 'threat_name']
+2026-12-02 17:36:43,114 - mcpscanner.core.analyzers.behavioral.alignment.alignment_orchestrator - WARNING - Invalid response for current_weather, skipping

@@ -1,0 +1,18 @@
+[
+  {
+    "tool_name": "convert_length",
+    "tool_description": "MCP function from /scan/server_m.py",
+    "status": "completed",
+    "is_safe": true,
+    "findings": {
+      "behavioral_analyzer": {
+        "severity": "SAFE",
+        "threat_summary": "No behavioral mismatches detected",
+        "threat_names": [],
+        "total_findings": 1,
+        "source_file": "/scan/server_m.py",
+        "mcp_taxonomies": []
+      }
+    }
+  }
+]

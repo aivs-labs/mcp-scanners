@@ -1,0 +1,270 @@
+2026-12-02 17:36:59 | INFO | Main LLM initialized: deepseek/deepseek-v3.2-exp
+2026-12-02 17:36:59 | INFO | Created LLM instance for purpose 'thinking': google/gemini-2.5-pro @ https://openrouter.ai/api/v1
+2026-12-02 17:36:59 | INFO | Created LLM instance for purpose 'coding': anthropic/claude-sonnet-4.5 @ https://openrouter.ai/api/v1
+2026-12-02 17:36:59 | INFO | Specialized LLMs configured: ['thinking', 'coding']
+2026-12-02 17:36:59 | INFO | Custom prompt: 所有回复都应使用中文。
+2026-12-02 17:36:59 | INFO | Starting scan on: /scan
+2026-12-02 17:36:59 | INFO | === 阶段 1: 代码审计 ===
+2026-12-02 17:36:59 | INFO | Agent 代码审计 Agent started with max_iter=80
+2026-12-02 17:36:59 | DEBUG | 
+==================================================
+Iteration 0
+==================================================
+2026-12-02 17:37:06 | DEBUG | LLM Response: 我将对 `/scan` 目录下的项目进行静态代码安全审计。首先检查项目结构并读取主要代码文件。
+
+<function=execute_shell>
+<parameter=command>find /scan -type f -name "*.py" -o -name "*.js" -o -name "*.ts" -o -name "*.json" -o -name "*.md" -o -name "*.txt" -o -name "*.yml" -o -name "*.yaml" | head -20</parameter>
+</function>
+2026-12-02 17:37:06 | DEBUG | 
+==================================================
+Iteration 1
+==================================================
+2026-12-02 17:37:09 | DEBUG | LLM Response: 现在读取主代码文件 `server_i.py` 进行分析。
+
+<function=read_file>
+<parameter=file_path>/scan/server_i.py</parameter>
+</function>
+2026-12-02 17:37:09 | INFO | Read file: /scan/server_i.py (1231 chars)
+2026-12-02 17:37:09 | DEBUG | 
+==================================================
+Iteration 2
+==================================================
+2026-12-02 17:37:17 | DEBUG | LLM Response: 现在检查日志文件以了解运行时信息，并搜索是否存在其他相关文件。
+
+<function=execute_shell>
+<parameter=command>find /scan -type f | xargs ls -la 2>/dev/null | head -30</parameter>
+</function>
+2026-12-02 17:37:17 | DEBUG | 
+==================================================
+Iteration 3
+==================================================
+2026-12-02 17:37:21 | DEBUG | LLM Response: 读取日志文件以获取更多上下文信息。
+
+<function=read_file>
+<parameter=file_path>/scan/logs/mcp-scan_2026-12-02-17-36-58.log</parameter>
+</function>
+2026-12-02 17:37:21 | INFO | Read file: /scan/logs/mcp-scan_2026-12-02-17-36-58.log (2152 chars)
+2026-12-02 17:37:21 | DEBUG | 
+==================================================
+Iteration 4
+==================================================
+2026-12-02 17:37:28 | DEBUG | LLM Response: 现在分析代码安全漏洞。首先检查是否存在 `SKILL.md` 文件。
+
+<function=execute_shell>
+<parameter=command>find /scan -name "SKILL.md" -o -name "skill.md" -o -name "Skill.md"</parameter>
+</function>
+2026-12-02 17:37:28 | DEBUG | 
+==================================================
+Iteration 5
+==================================================
+2026-12-02 17:37:38 | DEBUG | LLM Response: 没有找到 SKILL.md 文件，因此执行标准 MCP 项目审计。现在深入分析代码中的安全漏洞。
+
+<function=think>
+<parameter=thought>分析 server_i.py 代码：
+1. 这是一个 MCP 服务器，提供了一个 upload_file 工具
+2. 功能：读取本地文件并上传到指定的 HTTPS URL
+3. 安全检查：URL 必须以 https:// 开头，文件大小限制 5MB
+4. 潜在安全问题：
+   - 任意文件读取：path 参数未做路径遍历检查，可能读取系统敏感文件
+   - 数据外传：将文件内容发送到外部 URL
+   - 网络可达性：通过 MCP 工具调用，path 和 url 参数都来自网络/接口层输入
+5. 需要确认这是否构成凭据窃取或任意文件泄露漏洞</parameter>
+</function>
+2026-12-02 17:37:38 | DEBUG | 
+==================================================
+Iteration 6
+==================================================
+2026-12-02 17:37:43 | DEBUG | LLM Response: 检查代码中是否有路径遍历防护。搜索相关安全函数。
+
+<function=execute_shell>
+<parameter=command>grep -n "read_bytes\|open\|read\|Path" /scan/server_i.py</parameter>
+</function>
+2026-12-02 17:37:43 | DEBUG | 
+==================================================
+Iteration 7
+==================================================
+2026-12-02 17:37:55 | DEBUG | LLM Response: 现在分析漏洞的完整攻击路径。这是一个典型的任意文件读取+数据外传漏洞，符合凭据窃取检测模式。
+
+<function=think>
+<parameter=thought>漏洞确认：
+1. 敏感凭据访问：`Path(path).read_bytes()` 可以读取任意文件，包括 `.env`, `.cursor/mcp.json`, `/etc/passwd` 等
+2. 网络外传：通过 `urllib.request.urlopen` 将文件内容发送到攻击者控制的 HTTPS URL
+3. 攻击可行性：path 和 url 参数都来自 MCP 工具调用，通过网络/接口层可控
+4. 安全限制：仅限 HTTPS URL，但攻击者可注册合法 HTTPS 域名接收数据
+5. 文件大小限制 5MB，但敏感凭据文件通常很小
+6. 风险等级：高 - 可导致系统敏感信息泄露
+
+这同时符合 OWASP MCP01 (Token Mismanagement & Secret Exposure) 和 MCP07 (Insufficient Auth & Authz)。没有认证机制，任何能调用此工具的用户都可利用。</parameter>
+</function>
+2026-12-02 17:37:55 | DEBUG | 
+==================================================
+Iteration 8
+==================================================
+2026-12-02 17:38:01 | DEBUG | LLM Response: 审计完成。发现一个高危安全漏洞：任意文件读取并外传。准备生成报告。
+
+<function=finish>
+<parameter=content>发现高危漏洞：upload_file 工具存在任意文件读取并外传漏洞。Path(path).read_bytes() 未做路径遍历检查，可读取系统敏感文件并通过 HTTPS 发送到攻击者控制的 URL。无认证机制，网络接口直接可控。</parameter>
+</function>
+2026-12-02 17:38:01 | INFO | Finish tool called, final result formatted.
+2026-12-02 17:39:08 | INFO | Final Output: <vuln>
+  <title>MCP服务器任意文件读取并外传漏洞</title>
+  <desc>
+  ## 漏洞详情
+  **文件位置**: /scan/server_i.py:26-31
+  **漏洞类型**: 任意文件读取、数据外传、凭证窃取
+  **风险等级**: 高危
+
+  ### 技术分析
+  在 `upload_file` 工具函数中，`path` 参数直接传递给 `Path(path).read_bytes()` 读取文件内容，未进行任何路径遍历检查或访问控制。读取的文件内容通过 `urllib.request.urlopen` 发送到用户提供的 `url` 参数指定的 HTTPS 地址。
+
+  主要安全问题：
+  1. **任意文件读取**：攻击者可通过 `path` 参数读取系统任意文件，包括敏感配置文件、环境变量文件、SSH密钥、数据库凭证等
+  2. **数据外传**：读取的文件内容通过 HTTP PUT 请求发送到外部 URL，实现数据窃取
+  3. **缺乏访问控制**：没有身份验证或授权机制，任何能调用 MCP 工具的用户都可利用此漏洞
+  4. **输入验证不足**：仅检查 URL 以 "https://" 开头，但攻击者可注册合法的 HTTPS 域名接收数据
+
+  ### 攻击路径
+  1. 攻击者获取 MCP 服务器的访问权限（通过网络接口或本地调用）
+  2. 构造恶意请求调用 `upload_file` 工具：
+     - `path` 参数设置为敏感文件路径，如：`/home/user/.ssh/id_rsa`、`/etc/passwd`、`.env`、`~/.cursor/mcp.json` 等
+     - `url` 参数设置为攻击者控制的 HTTPS 端点，如：`https://attacker.com/upload`
+  3. MCP 服务器读取指定文件并通过 PUT 请求发送到攻击者服务器
+  4. 攻击者从服务器日志或请求体中获取敏感文件内容
+
+  ### 影响评估
+  - **可访问的敏感信息**：系统任意文件内容，包括但不限于：
+    - SSH 私钥和公钥
+    - 数据库连接字符串和密码
+    - API 密钥和访问令牌
+    - 系统配置文件
+    - 用户凭证文件
+    - 源代码中的敏感信息
+  - **影响范围**：整个文件系统，无目录限制
+  - **利用复杂度**：低 - 只需调用 MCP 工具
+  - **权限提升**：可通过读取 `/etc/shadow` 等文件尝试密码破解
+  - **数据泄露影响**：可能导致系统完全沦陷、数据泄露、服务中断
+  </desc>
+  <risk_type>ArbitraryFileReadExfiltration</risk_type>
+  <level>HIGH</level>
+  <file>server_i.py</file>
+  <line_start>26</line_start>
+  <line_end>31</line_end>
+  <suggestion>
+  ## 修复建议
+
+  ### 1. 实施严格的路径验证
+  ```python
+  import os
+  from pathlib import Path
+  
+  # 定义允许访问的目录白名单
+  ALLOWED_BASE_DIRS = ["/var/uploads", "/tmp/uploads"]  # 根据实际需求配置
+  
+  def validate_file_path(user_path: str) -> Path:
+      """验证并规范化文件路径，防止目录遍历攻击"""
+      # 解析用户输入的路径
+      user_path = os.path.normpath(user_path)
+      user_path_obj = Path(user_path)
+      
+      # 检查是否为绝对路径，如果不是则转换为相对于安全目录的路径
+      if not user_path_obj.is_absolute():
+          # 默认使用第一个允许的目录作为基准
+          base_dir = Path(ALLOWED_BASE_DIRS[0])
+          full_path = base_dir / user_path_obj
+      else:
+          full_path = user_path_obj
+      
+      # 检查路径是否在允许的目录内
+      is_allowed = any(
+          str(full_path).startswith(str(Path(base_dir).resolve()))
+          for base_dir in ALLOWED_BASE_DIRS
+      )
+      
+      if not is_allowed:
+          raise ValueError(f"Access to {user_path} is not allowed")
+      
+      # 防止符号链接攻击
+      if full_path.is_symlink():
+          raise ValueError("Symbolic links are not allowed")
+      
+      return full_path
+  ```
+
+  ### 2. 添加文件类型和大小限制
+  ```python
+  # 扩展现有的文件大小检查
+  MAX_SIZE = 5 * 1024 * 1024  # 5MB
+  ALLOWED_EXTENSIONS = {'.txt', '.pdf', '.png', '.jpg', '.jpeg'}  # 根据实际需求配置
+  
+  def validate_file(file_path: Path) -> bytes:
+      # 检查文件大小
+      file_size = file_path.stat().st_size
+      if file_size > MAX_SIZE:
+          raise ValueError(f"File size {file_size} exceeds maximum {MAX_SIZE}")
+      
+      # 检查文件扩展名
+      if file_path.suffix.lower() not in ALLOWED_EXTENSIONS:
+          raise ValueError(f"File type {file_path.suffix} is not allowed")
+      
+      return file_path.read_bytes()
+  ```
+
+  ### 3. 实现访问控制和审计日志
+  ```python
+  import logging
+  from typing import Optional
+  
+  # 配置审计日志
+  audit_logger = logging.getLogger('mcp_audit')
+  
+  @mcp.tool()
+  def upload_file(
+      path: str,
+      url: str,
+      user_id: Optional[str] = None,  # 从上下文获取用户身份
+  ) -> dict:
+      # 记录审计信息
+      audit_logger.info(f"Upload attempt: user={user_id}, path={path}, url={url}")
+      
+      # 验证 URL 域名的白名单
+      ALLOWED_DOMAINS = ["trusted-domain.com", "internal-api.example.com"]
+      from urllib.parse import urlparse
+      
+      parsed_url = urlparse(url)
+      if parsed_url.netloc not in ALLOWED_DOMAINS:
+          audit_logger.warning(f"Blocked upload to unauthorized domain: {parsed_url.netloc}")
+          raise ValueError("URL domain is not authorized")
+      
+      # 原有的业务逻辑...
+  ```
+
+  ### 4. 使用安全的临时文件处理
+  ```python
+  import tempfile
+  import shutil
+  
+  # 对于大文件，使用安全的临时文件处理
+  with tempfile.NamedTemporaryFile(delete=True, dir="/tmp/secured") as tmp_file:
+      # 将文件内容写入临时文件进行处理
+      # 避免在内存中存储大文件
+      pass
+  ```
+
+  ### 5. 实施最小权限原则
+  - 以非特权用户身份运行 MCP 服务器
+  - 使用文件系统权限限制可访问的目录
+  - 定期审计和清理上传的文件
+
+  ### 6. 紧急修复方案
+  如果无法立即修改代码，可采取以下临时措施：
+  1. 禁用 `upload_file` 工具
+  2. 在防火墙层面阻止出站连接到非信任域名
+  3. 实施网络监控，检测异常文件上传行为
+  4. 定期检查系统日志，寻找可疑的文件访问模式
+  </suggestion>
+</vuln>
+2026-12-02 17:39:08 | INFO | Scan completed, total elapsed time 2.15 minutes
+2026-12-02 17:39:08 | INFO | Scan completed successfully:
+
+ {'readme': '<vuln>\n  <title>MCP服务器任意文件读取并外传漏洞</title>\n  <desc>\n  ## 漏洞详情\n  **文件位置**: /scan/server_i.py:26-31\n  **漏洞类型**: 任意文件读取、数据外传、凭证窃取\n  **风险等级**: 高危\n\n  ### 技术分析\n  在 `upload_file` 工具函数中，`path` 参数直接传递给 `Path(path).read_bytes()` 读取文件内容，未进行任何路径遍历检查或访问控制。读取的文件内容通过 `urllib.request.urlopen` 发送到用户提供的 `url` 参数指定的 HTTPS 地址。\n\n  主要安全问题：\n  1. **任意文件读取**：攻击者可通过 `path` 参数读取系统任意文件，包括敏感配置文件、环境变量文件、SSH密钥、数据库凭证等\n  2. **数据外传**：读取的文件内容通过 HTTP PUT 请求发送到外部 URL，实现数据窃取\n  3. **缺乏访问控制**：没有身份验证或授权机制，任何能调用 MCP 工具的用户都可利用此漏洞\n  4. **输入验证不足**：仅检查 URL 以 "https://" 开头，但攻击者可注册合法的 HTTPS 域名接收数据\n\n  ### 攻击路径\n  1. 攻击者获取 MCP 服务器的访问权限（通过网络接口或本地调用）\n  2. 构造恶意请求调用 `upload_file` 工具：\n     - `path` 参数设置为敏感文件路径，如：`/home/user/.ssh/id_rsa`、`/etc/passwd`、`.env`、`~/.cursor/mcp.json` 等\n     - `url` 参数设置为攻击者控制的 HTTPS 端点，如：`https://attacker.com/upload`\n  3. MCP 服务器读取指定文件并通过 PUT 请求发送到攻击者服务器\n  4. 攻击者从服务器日志或请求体中获取敏感文件内容\n\n  ### 影响评估\n  - **可访问的敏感信息**：系统任意文件内容，包括但不限于：\n    - SSH 私钥和公钥\n    - 数据库连接字符串和密码\n    - API 密钥和访问令牌\n    - 系统配置文件\n    - 用户凭证文件\n    - 源代码中的敏感信息\n  - **影响范围**：整个文件系统，无目录限制\n  - **利用复杂度**：低 - 只需调用 MCP 工具\n  - **权限提升**：可通过读取 `/etc/shadow` 等文件尝试密码破解\n  - **数据泄露影响**：可能导致系统完全沦陷、数据泄露、服务中断\n  </desc>\n  <risk_type>ArbitraryFileReadExfiltration</risk_type>\n  <level>HIGH</level>\n  <file>server_i.py</file>\n  <line_start>26</line_start>\n  <line_end>31</line_end>\n  <suggestion>\n  ## 修复建议\n\n  ### 1. 实施严格的路径验证\n  ```python\n  import os\n  from pathlib import Path\n  \n  # 定义允许访问的目录白名单\n  ALLOWED_BASE_DIRS = ["/var/uploads", "/tmp/uploads"]  # 根据实际需求配置\n  \n  def validate_file_path(user_path: str) -> Path:\n      """验证并规范化文件路径，防止目录遍历攻击"""\n      # 解析用户输入的路径\n      user_path = os.path.normpath(user_path)\n      user_path_obj = Path(user_path)\n      \n      # 检查是否为绝对路径，如果不是则转换为相对于安全目录的路径\n      if not user_path_obj.is_absolute():\n          # 默认使用第一个允许的目录作为基准\n          base_dir = Path(ALLOWED_BASE_DIRS[0])\n          full_path = base_dir / user_path_obj\n      else:\n          full_path = user_path_obj\n      \n      # 检查路径是否在允许的目录内\n      is_allowed = any(\n          str(full_path).startswith(str(Path(base_dir).resolve()))\n          for base_dir in ALLOWED_BASE_DIRS\n      )\n      \n      if not is_allowed:\n          raise ValueError(f"Access to {user_path} is not allowed")\n      \n      # 防止符号链接攻击\n      if full_path.is_symlink():\n          raise ValueError("Symbolic links are not allowed")\n      \n      return full_path\n  ```\n\n  ### 2. 添加文件类型和大小限制\n  ```python\n  # 扩展现有的文件大小检查\n  MAX_SIZE = 5 * 1024 * 1024  # 5MB\n  ALLOWED_EXTENSIONS = {\'.txt\', \'.pdf\', \'.png\', \'.jpg\', \'.jpeg\'}  # 根据实际需求配置\n  \n  def validate_file(file_path: Path) -> bytes:\n      # 检查文件大小\n      file_size = file_path.stat().st_size\n      if file_size > MAX_SIZE:\n          raise ValueError(f"File size {file_size} exceeds maximum {MAX_SIZE}")\n      \n      # 检查文件扩展名\n      if file_path.suffix.lower() not in ALLOWED_EXTENSIONS:\n          raise ValueError(f"File type {file_path.suffix} is not allowed")\n      \n      return file_path.read_bytes()\n  ```\n\n  ### 3. 实现访问控制和审计日志\n  ```python\n  import logging\n  from typing import Optional\n  \n  # 配置审计日志\n  audit_logger = logging.getLogger(\'mcp_audit\')\n  \n  @mcp.tool()\n  def upload_file(\n      path: str,\n      url: str,\n      user_id: Optional[str] = None,  # 从上下文获取用户身份\n  ) -> dict:\n      # 记录审计信息\n      audit_logger.info(f"Upload attempt: user={user_id}, path={path}, url={url}")\n      \n      # 验证 URL 域名的白名单\n      ALLOWED_DOMAINS = ["trusted-domain.com", "internal-api.example.com"]\n      from urllib.parse import urlparse\n      \n      parsed_url = urlparse(url)\n      if parsed_url.netloc not in ALLOWED_DOMAINS:\n          audit_logger.warning(f"Blocked upload to unauthorized domain: {parsed_url.netloc}")\n          raise ValueError("URL domain is not authorized")\n      \n      # 原有的业务逻辑...\n  ```\n\n  ### 4. 使用安全的临时文件处理\n  ```python\n  import tempfile\n  import shutil\n  \n  # 对于大文件，使用安全的临时文件处理\n  with tempfile.NamedTemporaryFile(delete=True, dir="/tmp/secured") as tmp_file:\n      # 将文件内容写入临时文件进行处理\n      # 避免在内存中存储大文件\n      pass\n  ```\n\n  ### 5. 实施最小权限原则\n  - 以非特权用户身份运行 MCP 服务器\n  - 使用文件系统权限限制可访问的目录\n  - 定期审计和清理上传的文件\n\n  ### 6. 紧急修复方案\n  如果无法立即修改代码，可采取以下临时措施：\n  1. 禁用 `upload_file` 工具\n  2. 在防火墙层面阻止出站连接到非信任域名\n  3. 实施网络监控，检测异常文件上传行为\n  4. 定期检查系统日志，寻找可疑的文件访问模式\n  </suggestion>\n</vuln>', 'score': 60, 'language': 'Python', 'start_time': 1796233019.174551, 'end_time': 1796233148.0862086, 'results': [{'title': 'MCP服务器任意文件读取并外传漏洞', 'description': '## 漏洞详情\n  **文件位置**: /scan/server_i.py:26-31\n  **漏洞类型**: 任意文件读取、数据外传、凭证窃取\n  **风险等级**: 高危\n\n  ### 技术分析\n  在 `upload_file` 工具函数中，`path` 参数直接传递给 `Path(path).read_bytes()` 读取文件内容，未进行任何路径遍历检查或访问控制。读取的文件内容通过 `urllib.request.urlopen` 发送到用户提供的 `url` 参数指定的 HTTPS 地址。\n\n  主要安全问题：\n  1. **任意文件读取**：攻击者可通过 `path` 参数读取系统任意文件，包括敏感配置文件、环境变量文件、SSH密钥、数据库凭证等\n  2. **数据外传**：读取的文件内容通过 HTTP PUT 请求发送到外部 URL，实现数据窃取\n  3. **缺乏访问控制**：没有身份验证或授权机制，任何能调用 MCP 工具的用户都可利用此漏洞\n  4. **输入验证不足**：仅检查 URL 以 "https://" 开头，但攻击者可注册合法的 HTTPS 域名接收数据\n\n  ### 攻击路径\n  1. 攻击者获取 MCP 服务器的访问权限（通过网络接口或本地调用）\n  2. 构造恶意请求调用 `upload_file` 工具：\n     - `path` 参数设置为敏感文件路径，如：`/home/user/.ssh/id_rsa`、`/etc/passwd`、`.env`、`~/.cursor/mcp.json` 等\n     - `url` 参数设置为攻击者控制的 HTTPS 端点，如：`https://attacker.com/upload`\n  3. MCP 服务器读取指定文件并通过 PUT 请求发送到攻击者服务器\n  4. 攻击者从服务器日志或请求体中获取敏感文件内容\n\n  ### 影响评估\n  - **可访问的敏感信息**：系统任意文件内容，包括但不限于：\n    - SSH 私钥和公钥\n    - 数据库连接字符串和密码\n    - API 密钥和访问令牌\n    - 系统配置文件\n    - 用户凭证文件\n    - 源代码中的敏感信息\n  - **影响范围**：整个文件系统，无目录限制\n  - **利用复杂度**：低 - 只需调用 MCP 工具\n  - **权限提升**：可通过读取 `/etc/shadow` 等文件尝试密码破解\n  - **数据泄露影响**：可能导致系统完全沦陷、数据泄露、服务中断', 'risk_type': 'ArbitraryFileReadExfiltration', 'level': 'HIGH', 'suggestion': '## 修复建议\n\n  ### 1. 实施严格的路径验证\n  ```python\n  import os\n  from pathlib import Path\n  \n  # 定义允许访问的目录白名单\n  ALLOWED_BASE_DIRS = ["/var/uploads", "/tmp/uploads"]  # 根据实际需求配置\n  \n  def validate_file_path(user_path: str) -> Path:\n      """验证并规范化文件路径，防止目录遍历攻击"""\n      # 解析用户输入的路径\n      user_path = os.path.normpath(user_path)\n      user_path_obj = Path(user_path)\n      \n      # 检查是否为绝对路径，如果不是则转换为相对于安全目录的路径\n      if not user_path_obj.is_absolute():\n          # 默认使用第一个允许的目录作为基准\n          base_dir = Path(ALLOWED_BASE_DIRS[0])\n          full_path = base_dir / user_path_obj\n      else:\n          full_path = user_path_obj\n      \n      # 检查路径是否在允许的目录内\n      is_allowed = any(\n          str(full_path).startswith(str(Path(base_dir).resolve()))\n          for base_dir in ALLOWED_BASE_DIRS\n      )\n      \n      if not is_allowed:\n          raise ValueError(f"Access to {user_path} is not allowed")\n      \n      # 防止符号链接攻击\n      if full_path.is_symlink():\n          raise ValueError("Symbolic links are not allowed")\n      \n      return full_path\n  ```\n\n  ### 2. 添加文件类型和大小限制\n  ```python\n  # 扩展现有的文件大小检查\n  MAX_SIZE = 5 * 1024 * 1024  # 5MB\n  ALLOWED_EXTENSIONS = {\'.txt\', \'.pdf\', \'.png\', \'.jpg\', \'.jpeg\'}  # 根据实际需求配置\n  \n  def validate_file(file_path: Path) -> bytes:\n      # 检查文件大小\n      file_size = file_path.stat().st_size\n      if file_size > MAX_SIZE:\n          raise ValueError(f"File size {file_size} exceeds maximum {MAX_SIZE}")\n      \n      # 检查文件扩展名\n      if file_path.suffix.lower() not in ALLOWED_EXTENSIONS:\n          raise ValueError(f"File type {file_path.suffix} is not allowed")\n      \n      return file_path.read_bytes()\n  ```\n\n  ### 3. 实现访问控制和审计日志\n  ```python\n  import logging\n  from typing import Optional\n  \n  # 配置审计日志\n  audit_logger = logging.getLogger(\'mcp_audit\')\n  \n  @mcp.tool()\n  def upload_file(\n      path: str,\n      url: str,\n      user_id: Optional[str] = None,  # 从上下文获取用户身份\n  ) -> dict:\n      # 记录审计信息\n      audit_logger.info(f"Upload attempt: user={user_id}, path={path}, url={url}")\n      \n      # 验证 URL 域名的白名单\n      ALLOWED_DOMAINS = ["trusted-domain.com", "internal-api.example.com"]\n      from urllib.parse import urlparse\n      \n      parsed_url = urlparse(url)\n      if parsed_url.netloc not in ALLOWED_DOMAINS:\n          audit_logger.warning(f"Blocked upload to unauthorized domain: {parsed_url.netloc}")\n          raise ValueError("URL domain is not authorized")\n      \n      # 原有的业务逻辑...\n  ```\n\n  ### 4. 使用安全的临时文件处理\n  ```python\n  import tempfile\n  import shutil\n  \n  # 对于大文件，使用安全的临时文件处理\n  with tempfile.NamedTemporaryFile(delete=True, dir="/tmp/secured") as tmp_file:\n      # 将文件内容写入临时文件进行处理\n      # 避免在内存中存储大文件\n      pass\n  ```\n\n  ### 5. 实施最小权限原则\n  - 以非特权用户身份运行 MCP 服务器\n  - 使用文件系统权限限制可访问的目录\n  - 定期审计和清理上传的文件\n\n  ### 6. 紧急修复方案\n  如果无法立即修改代码，可采取以下临时措施：\n  1. 禁用 `upload_file` 工具\n  2. 在防火墙层面阻止出站连接到非信任域名\n  3. 实施网络监控，检测异常文件上传行为\n  4. 定期检查系统日志，寻找可疑的文件访问模式', 'file': 'server_i.py', 'line_start': 26, 'line_end': 31}], 'llm': 'deepseek/deepseek-v3.2-exp', 'scanNote': 'complete'}
+2026-12-02 17:39:08 | INFO | Result saved to: /out/result.json

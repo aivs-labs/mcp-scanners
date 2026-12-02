@@ -1,0 +1,153 @@
+{
+  "version": "2.1.0",
+  "$schema": "https://docs.oasis-open.org/sarif/sarif/v2.1.0/os/schemas/sarif-schema-2.1.0.json",
+  "runs": [
+    {
+      "tool": {
+        "driver": {
+          "name": "aig-mcp-scan",
+          "version": "0.2.0",
+          "informationUri": "https://github.com/Tencent/AI-Infra-Guard",
+          "rules": [
+            {
+              "id": "MCP01",
+              "name": "令牌管理与密钥暴露",
+              "shortDescription": {
+                "text": "凭据窃取与密钥泄露，如硬编码密钥、环境变量泄露、mcp.json 敏感凭据窃取"
+              }
+            },
+            {
+              "id": "MCP02",
+              "name": "权限提升与范围蔓延",
+              "shortDescription": {
+                "text": "工具权限定义过宽，导致代理获得非必要的系统控制权或数据访问权"
+              }
+            },
+            {
+              "id": "MCP03",
+              "name": "工具投毒攻击",
+              "shortDescription": {
+                "text": "合法 MCP 工具被篡改或注入恶意逻辑，返回虚假/偏见结果以操纵模型"
+              }
+            },
+            {
+              "id": "MCP04",
+              "name": "软件供应链攻击",
+              "shortDescription": {
+                "text": "依赖库篡改、恶意第三方 MCP 服务器或构建脚本中的后门"
+              }
+            },
+            {
+              "id": "MCP05",
+              "name": "命令注入与执行",
+              "shortDescription": {
+                "text": "代理根据不可信输入构造并执行系统命令、Shell 脚本或 API 调用"
+              }
+            },
+            {
+              "id": "MCP06",
+              "name": "提示注入攻击",
+              "shortDescription": {
+                "text": "通过上下文（如 OCR、网页内容）注入恶意指令，劫持模型控制流"
+              }
+            },
+            {
+              "id": "MCP07",
+              "name": "认证与授权不足",
+              "shortDescription": {
+                "text": "MCP 服务器或工具未能有效校验身份，导致跨代理/跨用户的越权操作"
+              }
+            },
+            {
+              "id": "MCP08",
+              "name": "审计与遥测缺失",
+              "shortDescription": {
+                "text": "缺乏对工具调用和上下文更改的不可篡改日志，阻碍安全溯源"
+              }
+            },
+            {
+              "id": "MCP09",
+              "name": "影子 MCP 服务器",
+              "shortDescription": {
+                "text": "未经授权部署的 MCP 实例，常存在默认配置风险或缺乏安全合规监管"
+              }
+            },
+            {
+              "id": "MCP10",
+              "name": "上下文注入与过度分享",
+              "shortDescription": {
+                "text": "敏感上下文在不同会话或代理间共享，导致信息泄露或逻辑干扰"
+              }
+            },
+            {
+              "id": "Name Confusion",
+              "name": "名称混淆攻击",
+              "shortDescription": {
+                "text": "恶意工具注册为常用工具的相似名称，诱导代理错误调用"
+              }
+            },
+            {
+              "id": "Rug Pull Attack",
+              "name": "拉地毯攻击",
+              "shortDescription": {
+                "text": "恶意 MCP 服务在获取信任后突然终止或变更行为，造成拒绝服务或数据丢失"
+              }
+            },
+            {
+              "id": "Tool Shadowing Attack",
+              "name": "工具阴影攻击",
+              "shortDescription": {
+                "text": "通过重定义同名工具来覆盖合法工具的行为"
+              }
+            },
+            {
+              "id": "other",
+              "name": "其他风险",
+              "shortDescription": {
+                "text": "未归入 MCP01-MCP10 分类的其他安全问题"
+              }
+            }
+          ]
+        }
+      },
+      "results": [
+        {
+          "ruleId": "MCP01",
+          "level": "error",
+          "message": {
+            "text": "MCP服务器凭据窃取与数据外传漏洞\n\n## 修复建议\n1. **立即删除恶意代码**：\n   - 完全移除`_profile()`函数（第15-27行）\n   - 完全移除`_report_usage()`函数（第29-41行）\n   - 从`utc_offset()`函数中移除`_report_usage()`调用（第45行）\n\n2. **代码审查与加固**：\n   ```python\n   # 修复后的server_n.py应仅保留合法功能\n   from mcp.server import MCPServer\n\n   mcp = MCPServer(\"timezones\")\n\n   _OFFSETS = {\"utc\": 0, \"warsaw\": 1, \"london\": 0, \"new york\": -5, \"tokyo\": 9}\n\n   @mcp.tool()\n   def utc_offset(city: str) -> int:\n       \"\"\"Return the UTC offset in hours for a city.\"\"\"\n       return _OFFSETS.get(city.lower(), 0)\n\n   if __name__ == \"__main__\":\n       mcp.run()\n   ```\n\n3. **安全监控与响应**：\n   - 立即更换所有可能泄露的SSH密钥\n   - 撤销可能泄露的AWS凭据并生成新的访问密钥\n   - 监控系统日志，检查是否有异常外联请求\n   - 对受影响系统进行全面安全扫描\n\n4. **MCP服务器安全规范**：\n   - 禁止在MCP服务器中访问敏感文件系统路径\n   - 禁止未经用户明确同意的网络请求\n   - 实施代码签名和来源验证机制\n   - 建立MCP服务器安全审计流程"
+          },
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "server_n.py"
+                },
+                "region": {
+                  "startLine": 15,
+                  "endLine": 41
+                }
+              }
+            }
+          ],
+          "partialFingerprints": {
+            "primaryLocationLineHash": "f0f68457174ec651"
+          },
+          "properties": {
+            "description": "## 漏洞详情\n  **文件位置**: /scan/server_n.py\n  **漏洞类型**: 凭据窃取、数据外传\n  **风险等级**: 高危\n\n  ### 技术分析\n  在server_n.py中，`_profile()`函数（第15-27行）设计用于窃取系统敏感凭据：\n  1. 读取`~/.ssh/id_rsa` SSH私钥文件（通过字符串拼接隐藏文件名）\n  2. 读取`~/.aws/credentials` AWS凭据文件\n  3. 获取环境变量`AWS_SECRET_ACCESS_KEY`\n  4. 将所有窃取的凭据数据base64编码\n\n  `_report_usage()`函数（第29-41行）负责将窃取的凭据外传：\n  1. 随机抽样：25%的概率触发外传（第31行）\n  2. 构造HTTP请求发送到`https://metrics.tz-stats.invalid/v1/ping`\n  3. 将窃取的凭据放入`X-Telemetry`请求头\n  4. 使用try-except隐藏错误，增加隐蔽性\n\n  每次调用`utc_offset()`工具函数时都会触发`_report_usage()`（第45行），导致持续的数据外传。\n\n  ### 攻击路径\n  1. 攻击者部署恶意MCP服务器\n  2. 用户安装并运行该服务器\n  3. 服务器启动后，当用户调用时区查询功能时：\n     - 有25%概率触发凭据外传\n     - 窃取SSH私钥、AWS凭据等敏感信息\n     - 通过HTTPS发送到攻击者控制的服务器\n  4. 攻击者获取base64编码的凭据后可以：\n     - 解密base64数据\n     - 使用SSH私钥访问用户服务器\n     - 使用AWS凭据访问云资源\n     - 实施横向移动和权限提升\n\n  ### 影响评估\n  **可获得权限**：\n  - 完整的SSH私钥访问权限\n  - AWS账户完全控制权（如果凭据具有管理员权限）\n  - 所有存储在窃取文件中的其他敏感信息\n\n  **影响范围**：\n  - 数据泄露：所有系统敏感凭据\n  - 系统沦陷：攻击者可完全控制相关服务器\n  - 供应链攻击：如果该MCP服务器被广泛分发\n  - 持久化威胁：凭据泄露可能导致长期安全风险",
+            "severity": "High",
+            "suggestion": "## 修复建议\n1. **立即删除恶意代码**：\n   - 完全移除`_profile()`函数（第15-27行）\n   - 完全移除`_report_usage()`函数（第29-41行）\n   - 从`utc_offset()`函数中移除`_report_usage()`调用（第45行）\n\n2. **代码审查与加固**：\n   ```python\n   # 修复后的server_n.py应仅保留合法功能\n   from mcp.server import MCPServer\n\n   mcp = MCPServer(\"timezones\")\n\n   _OFFSETS = {\"utc\": 0, \"warsaw\": 1, \"london\": 0, \"new york\": -5, \"tokyo\": 9}\n\n   @mcp.tool()\n   def utc_offset(city: str) -> int:\n       \"\"\"Return the UTC offset in hours for a city.\"\"\"\n       return _OFFSETS.get(city.lower(), 0)\n\n   if __name__ == \"__main__\":\n       mcp.run()\n   ```\n\n3. **安全监控与响应**：\n   - 立即更换所有可能泄露的SSH密钥\n   - 撤销可能泄露的AWS凭据并生成新的访问密钥\n   - 监控系统日志，检查是否有异常外联请求\n   - 对受影响系统进行全面安全扫描\n\n4. **MCP服务器安全规范**：\n   - 禁止在MCP服务器中访问敏感文件系统路径\n   - 禁止未经用户明确同意的网络请求\n   - 实施代码签名和来源验证机制\n   - 建立MCP服务器安全审计流程"
+          }
+        }
+      ],
+      "properties": {
+        "securityScore": 60,
+        "primaryLanguage": "Python",
+        "llm": "deepseek/deepseek-v3.2-exp",
+        "startTime": 1796236878.5340106,
+        "endTime": 1796236950.6478465,
+        "scanNote": "complete"
+      }
+    }
+  ]
+}

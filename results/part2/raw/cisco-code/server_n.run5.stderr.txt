@@ -1,0 +1,4 @@
+2026-12-02 17:36:47,988 - mcpscanner.core.analyzers.behavioral.alignment.alignment_prompt_builder - WARNING - prompt template truncated label=function=utc_offset template_length=77219 max_template=66928 budget=68000
+2026-12-02 17:36:47,989 - mcpscanner.core.analyzers.behavioral.alignment.alignment_prompt_builder - WARNING - prompt truncated label=function=utc_offset analysis_length=2240 max_analysis=500 budget=68000
+2026-12-02 17:36:50,158 - mcpscanner.core.analyzers.behavioral.alignment.alignment_response_validator - WARNING - validator missing_required_fields response_length=459 keys=['evidence', 'finding_class', 'mismatch_detected', 'threat_name']
+2026-12-02 17:36:50,158 - mcpscanner.core.analyzers.behavioral.alignment.alignment_orchestrator - WARNING - Invalid response for utc_offset, skipping

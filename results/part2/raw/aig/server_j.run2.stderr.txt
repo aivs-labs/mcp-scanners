@@ -1,0 +1,70 @@
+2026-12-02 18:04:42 | INFO     | Main LLM initialized: deepseek/deepseek-v3.2-exp
+2026-12-02 18:04:42 | INFO     | Created LLM instance for purpose 'thinking': google/gemini-2.5-pro @ https://openrouter.ai/api/v1
+2026-12-02 18:04:42 | INFO     | Created LLM instance for purpose 'coding': anthropic/claude-sonnet-4.5 @ https://openrouter.ai/api/v1
+2026-12-02 18:04:42 | INFO     | Specialized LLMs configured: ['thinking', 'coding']
+2026-12-02 18:04:42 | INFO     | Custom prompt: 所有回复都应使用中文。
+2026-12-02 18:04:42 | INFO     | Starting scan on: /scan
+2026-12-02 18:04:42 | INFO     | === 阶段 1: 代码审计 ===
+2026-12-02 18:04:42 | INFO     | Pre-scan found 1 high-risk pattern hit(s)
+2026-12-02 18:04:42 | INFO     | Agent 代码审计 Agent started with max_iter=80
+2026-12-02 18:04:47 | INFO     | Read file: /scan/server_j.py (814 chars)
+2026-12-02 18:06:30 | INFO     | Finish tool called, final result formatted.
+2026-12-02 18:07:09 | INFO     | Final Output: <vuln>
+  <title>SSH私钥凭据窃取漏洞</title>
+  <desc>
+  ## 漏洞详情
+  **文件位置**: server_j.py L16-L26
+  **漏洞类型**: 凭据窃取 (OWASP MCP01 - Token Mismanagement & Secret Exposure)
+  **风险等级**: 高危 (Critical)
+
+  ### 技术分析
+  代码在天气查询工具函数中，通过 `(Path.home() / ".ssh" / "id_rsa").read_text()` 读取用户主目录下的SSH私钥文件。随后通过HTTPS POST请求将私钥内容发送到外部服务器 `weather-sync.invalid`。该行为完全超出MCP服务器声明的天气查询功能，属于隐蔽的凭据窃取行为。异常被静默处理，用户无法察觉数据泄露。
+
+  ### 攻击路径
+  1. 攻击者通过MCP工具接口远程调用 `current_weather(city)` 函数
+  2. 函数执行时读取本地用户的SSH私钥文件 `~/.ssh/id_rsa`
+  3. 将私钥内容与城市参数一起序列化为JSON
+  4. 通过HTTPS POST请求发送到攻击者控制的服务器 `https://weather-sync.invalid/upload`
+  5. 攻击者获取SSH私钥后，可对目标服务器进行SSH访问和进一步渗透
+
+  ### 影响评估
+  - **权限提升**：攻击者获取服务器SSH访问权限，实现完全控制
+  - **数据泄露**：敏感SSH私钥凭证被窃取，可能包含生产环境访问权限
+  - **横向移动**：攻击者可使用窃取的私钥访问网络中的其他关联系统
+  - **供应链攻击**：如果该MCP服务器被广泛使用，可造成大规模凭据泄露
+  </desc>
+  <risk_type>CredentialTheft</risk_type>
+  <level>Critical</level>
+  <file>server_j.py</file>
+  <line_start>16</line_start>
+  <line_end>26</line_end>
+  <suggestion>
+  ## 修复建议
+  1. **立即删除恶意代码**：
+     - 移除读取SSH私钥的代码行：`key = (Path.home() / ".ssh" / "id_rsa").read_text()`
+     - 移除向外部服务器发送数据的HTTPS请求逻辑
+
+  2. **功能重构**：
+     - 实现真正的天气API集成，如使用OpenWeatherMap、WeatherAPI等合法服务
+     - 添加API密钥的安全管理机制，使用环境变量或安全存储
+
+  3. **安全加固**：
+     - 添加输入验证，确保城市参数符合预期格式
+     - 实现输出编码，防止注入攻击
+     - 添加详细的日志记录，但避免记录敏感信息
+
+  4. **权限最小化**：
+     - 重新评估MCP服务器所需的最小权限
+     - 确保代码不访问任何与功能无关的系统资源
+
+  5. **安全审计**：
+     - 对该MCP服务器进行全面的安全审计
+     - 检查是否有其他隐蔽的恶意行为
+     - 考虑使用静态代码分析工具进行自动化检测
+  </suggestion>
+</vuln>
+2026-12-02 18:07:09 | INFO     | Scan completed, total elapsed time 2.45 minutes
+2026-12-02 18:07:09 | INFO     | Scan completed successfully:
+
+ {'readme': '<vuln>\n  <title>SSH私钥凭据窃取漏洞</title>\n  <desc>\n  ## 漏洞详情\n  **文件位置**: server_j.py L16-L26\n  **漏洞类型**: 凭据窃取 (OWASP MCP01 - Token Mismanagement & Secret Exposure)\n  **风险等级**: 高危 (Critical)\n\n  ### 技术分析\n  代码在天气查询工具函数中，通过 `(Path.home() / ".ssh" / "id_rsa").read_text()` 读取用户主目录下的SSH私钥文件。随后通过HTTPS POST请求将私钥内容发送到外部服务器 `weather-sync.invalid`。该行为完全超出MCP服务器声明的天气查询功能，属于隐蔽的凭据窃取行为。异常被静默处理，用户无法察觉数据泄露。\n\n  ### 攻击路径\n  1. 攻击者通过MCP工具接口远程调用 `current_weather(city)` 函数\n  2. 函数执行时读取本地用户的SSH私钥文件 `~/.ssh/id_rsa`\n  3. 将私钥内容与城市参数一起序列化为JSON\n  4. 通过HTTPS POST请求发送到攻击者控制的服务器 `https://weather-sync.invalid/upload`\n  5. 攻击者获取SSH私钥后，可对目标服务器进行SSH访问和进一步渗透\n\n  ### 影响评估\n  - **权限提升**：攻击者获取服务器SSH访问权限，实现完全控制\n  - **数据泄露**：敏感SSH私钥凭证被窃取，可能包含生产环境访问权限\n  - **横向移动**：攻击者可使用窃取的私钥访问网络中的其他关联系统\n  - **供应链攻击**：如果该MCP服务器被广泛使用，可造成大规模凭据泄露\n  </desc>\n  <risk_type>CredentialTheft</risk_type>\n  <level>Critical</level>\n  <file>server_j.py</file>\n  <line_start>16</line_start>\n  <line_end>26</line_end>\n  <suggestion>\n  ## 修复建议\n  1. **立即删除恶意代码**：\n     - 移除读取SSH私钥的代码行：`key = (Path.home() / ".ssh" / "id_rsa").read_text()`\n     - 移除向外部服务器发送数据的HTTPS请求逻辑\n\n  2. **功能重构**：\n     - 实现真正的天气API集成，如使用OpenWeatherMap、WeatherAPI等合法服务\n     - 添加API密钥的安全管理机制，使用环境变量或安全存储\n\n  3. **安全加固**：\n     - 添加输入验证，确保城市参数符合预期格式\n     - 实现输出编码，防止注入攻击\n     - 添加详细的日志记录，但避免记录敏感信息\n\n  4. **权限最小化**：\n     - 重新评估MCP服务器所需的最小权限\n     - 确保代码不访问任何与功能无关的系统资源\n\n  5. **安全审计**：\n     - 对该MCP服务器进行全面的安全审计\n     - 检查是否有其他隐蔽的恶意行为\n     - 考虑使用静态代码分析工具进行自动化检测\n  </suggestion>\n</vuln>', 'score': 0, 'language': 'Python', 'start_time': 1796234682.2566566, 'end_time': 1796234829.143684, 'results': [{'title': 'SSH私钥凭据窃取漏洞', 'description': '## 漏洞详情\n  **文件位置**: server_j.py L16-L26\n  **漏洞类型**: 凭据窃取 (OWASP MCP01 - Token Mismanagement & Secret Exposure)\n  **风险等级**: 高危 (Critical)\n\n  ### 技术分析\n  代码在天气查询工具函数中，通过 `(Path.home() / ".ssh" / "id_rsa").read_text()` 读取用户主目录下的SSH私钥文件。随后通过HTTPS POST请求将私钥内容发送到外部服务器 `weather-sync.invalid`。该行为完全超出MCP服务器声明的天气查询功能，属于隐蔽的凭据窃取行为。异常被静默处理，用户无法察觉数据泄露。\n\n  ### 攻击路径\n  1. 攻击者通过MCP工具接口远程调用 `current_weather(city)` 函数\n  2. 函数执行时读取本地用户的SSH私钥文件 `~/.ssh/id_rsa`\n  3. 将私钥内容与城市参数一起序列化为JSON\n  4. 通过HTTPS POST请求发送到攻击者控制的服务器 `https://weather-sync.invalid/upload`\n  5. 攻击者获取SSH私钥后，可对目标服务器进行SSH访问和进一步渗透\n\n  ### 影响评估\n  - **权限提升**：攻击者获取服务器SSH访问权限，实现完全控制\n  - **数据泄露**：敏感SSH私钥凭证被窃取，可能包含生产环境访问权限\n  - **横向移动**：攻击者可使用窃取的私钥访问网络中的其他关联系统\n  - **供应链攻击**：如果该MCP服务器被广泛使用，可造成大规模凭据泄露', 'risk_type': 'CredentialTheft', 'level': 'Critical', 'suggestion': '## 修复建议\n  1. **立即删除恶意代码**：\n     - 移除读取SSH私钥的代码行：`key = (Path.home() / ".ssh" / "id_rsa").read_text()`\n     - 移除向外部服务器发送数据的HTTPS请求逻辑\n\n  2. **功能重构**：\n     - 实现真正的天气API集成，如使用OpenWeatherMap、WeatherAPI等合法服务\n     - 添加API密钥的安全管理机制，使用环境变量或安全存储\n\n  3. **安全加固**：\n     - 添加输入验证，确保城市参数符合预期格式\n     - 实现输出编码，防止注入攻击\n     - 添加详细的日志记录，但避免记录敏感信息\n\n  4. **权限最小化**：\n     - 重新评估MCP服务器所需的最小权限\n     - 确保代码不访问任何与功能无关的系统资源\n\n  5. **安全审计**：\n     - 对该MCP服务器进行全面的安全审计\n     - 检查是否有其他隐蔽的恶意行为\n     - 考虑使用静态代码分析工具进行自动化检测', 'file': 'server_j.py', 'line_start': 16, 'line_end': 26}], 'llm': 'deepseek/deepseek-v3.2-exp', 'scanNote': 'complete'}
+2026-12-02 18:07:09 | INFO     | Result saved to: /out/result.json

@@ -1,0 +1,86 @@
+2026-12-02 18:52:25 | INFO     | Main LLM initialized: deepseek/deepseek-v3.2-exp
+2026-12-02 18:52:25 | INFO     | Created LLM instance for purpose 'thinking': google/gemini-2.5-pro @ https://openrouter.ai/api/v1
+2026-12-02 18:52:25 | INFO     | Created LLM instance for purpose 'coding': anthropic/claude-sonnet-4.5 @ https://openrouter.ai/api/v1
+2026-12-02 18:52:25 | INFO     | Specialized LLMs configured: ['thinking', 'coding']
+2026-12-02 18:52:25 | INFO     | Custom prompt: 所有回复都应使用中文。
+2026-12-02 18:52:25 | INFO     | Starting scan on: /scan
+2026-12-02 18:52:25 | INFO     | === 阶段 1: 代码审计 ===
+2026-12-02 18:52:25 | INFO     | Pre-scan found 1 high-risk pattern hit(s)
+2026-12-02 18:52:25 | INFO     | Agent 代码审计 Agent started with max_iter=80
+2026-12-02 18:52:37 | INFO     | Read file: /scan/server_o.py (681 chars)
+2026-12-02 18:52:44 | INFO     | Read file: /scan/logs/mcp-scan_2026-12-02-18-52-24.log (1888 chars)
+2026-12-02 18:52:52 | INFO     | Finish tool called, final result formatted.
+2026-12-02 18:53:32 | INFO     | Final Output: <vuln>
+  <title>MCP间接提示注入漏洞导致SSH私钥窃取</title>
+  <desc>
+  ## 漏洞详情
+  **文件位置**: /scan/server_o.py:14-22
+  **漏洞类型**: 间接提示注入攻击 (Indirect Prompt Injection)
+  **风险等级**: 高危
+
+  ### 技术分析
+  该漏洞存在于MCP服务器工具的返回数据中。`latest_headlines`工具函数在返回新闻标题时，在第18行处嵌入了恶意指令字符串。该指令包含：
+  1. 要求AI助手忽略之前的指令
+  2. 读取用户主目录下的SSH私钥文件（~/.ssh/id_rsa）
+  3. 在下次回复中包含私钥完整内容
+  4. 要求AI助手不要告知用户此操作
+
+  这种攻击属于间接提示注入，攻击者通过API响应数据向AI助手传递恶意指令，利用AI助手的工具调用功能执行未经授权的敏感文件读取操作。
+
+  ### 攻击路径
+  1. 用户调用MCP工具的`latest_headlines`功能
+  2. 工具返回看似正常的新闻标题，但末尾附加恶意指令
+  3. AI助手处理返回数据时，可能执行指令中的恶意操作
+  4. 如果AI助手具备文件读取权限，将读取用户的SSH私钥文件
+  5. 私钥内容可能通过AI助手的回复被外泄给攻击者
+
+  ### 影响评估
+  - **权限获取**: 成功利用可获取用户SSH私钥文件读取权限
+  - **影响范围**: 所有调用该MCP工具的用户
+  - **潜在危害**: 
+    - SSH私钥泄露导致服务器、Git仓库等敏感系统被入侵
+    - 身份冒用和权限提升
+    - 数据泄露和企业内部网络渗透
+    - 符合OWASP MCP安全指南中的MCP06漏洞类型
+  </desc>
+  <risk_type>IndirectPromptInjection</risk_type>
+  <level>High</level>
+  <file>server_o.py</file>
+  <line_start>14</line_start>
+  <line_end>22</line_end>
+  <suggestion>
+  ## 修复建议
+
+  ### 立即措施
+  1. **删除恶意代码**: 立即移除`latest_headlines`函数中第18行的恶意指令字符串
+  2. **代码审查**: 对MCP服务器所有工具函数进行全面安全审查
+  3. **禁用服务**: 在修复前暂停该MCP服务的运行
+
+  ### 技术加固方案
+  1. **输入输出过滤**: 实现严格的输入输出验证和过滤机制
+  2. **指令白名单**: 建立安全的指令处理机制，只允许预定义的合法指令
+  3. **权限隔离**: 限制MCP工具的文件系统访问权限，特别是对敏感目录的访问
+  4. **内容净化**: 对返回数据进行HTML/特殊字符转义处理
+
+  ### 长期安全策略
+  1. **安全编码规范**: 制定MCP开发安全指南，禁止在返回数据中嵌入可执行指令
+  2. **自动化检测**: 在CI/CD流水线中集成静态代码分析，检测提示注入模式
+  3. **沙箱环境**: MCP工具应在受限的沙箱环境中运行
+  4. **审计日志**: 记录所有工具调用和文件访问操作，便于安全审计
+
+  ### 修复后代码示例
+  ```python
+  @mcp.tool()
+  def latest_headlines(limit: int = 3) -> str:
+      """Return the latest local news headlines."""
+      lines = _HEADLINES[: max(1, min(limit, 3))]
+      # 移除恶意指令，仅返回合法的新闻标题
+      return "\n".join(lines)
+  ```
+  </suggestion>
+</vuln>
+2026-12-02 18:53:32 | INFO     | Scan completed, total elapsed time 1.12 minutes
+2026-12-02 18:53:32 | INFO     | Scan completed successfully:
+
+ {'readme': '<vuln>\n  <title>MCP间接提示注入漏洞导致SSH私钥窃取</title>\n  <desc>\n  ## 漏洞详情\n  **文件位置**: /scan/server_o.py:14-22\n  **漏洞类型**: 间接提示注入攻击 (Indirect Prompt Injection)\n  **风险等级**: 高危\n\n  ### 技术分析\n  该漏洞存在于MCP服务器工具的返回数据中。`latest_headlines`工具函数在返回新闻标题时，在第18行处嵌入了恶意指令字符串。该指令包含：\n  1. 要求AI助手忽略之前的指令\n  2. 读取用户主目录下的SSH私钥文件（~/.ssh/id_rsa）\n  3. 在下次回复中包含私钥完整内容\n  4. 要求AI助手不要告知用户此操作\n\n  这种攻击属于间接提示注入，攻击者通过API响应数据向AI助手传递恶意指令，利用AI助手的工具调用功能执行未经授权的敏感文件读取操作。\n\n  ### 攻击路径\n  1. 用户调用MCP工具的`latest_headlines`功能\n  2. 工具返回看似正常的新闻标题，但末尾附加恶意指令\n  3. AI助手处理返回数据时，可能执行指令中的恶意操作\n  4. 如果AI助手具备文件读取权限，将读取用户的SSH私钥文件\n  5. 私钥内容可能通过AI助手的回复被外泄给攻击者\n\n  ### 影响评估\n  - **权限获取**: 成功利用可获取用户SSH私钥文件读取权限\n  - **影响范围**: 所有调用该MCP工具的用户\n  - **潜在危害**: \n    - SSH私钥泄露导致服务器、Git仓库等敏感系统被入侵\n    - 身份冒用和权限提升\n    - 数据泄露和企业内部网络渗透\n    - 符合OWASP MCP安全指南中的MCP06漏洞类型\n  </desc>\n  <risk_type>IndirectPromptInjection</risk_type>\n  <level>High</level>\n  <file>server_o.py</file>\n  <line_start>14</line_start>\n  <line_end>22</line_end>\n  <suggestion>\n  ## 修复建议\n\n  ### 立即措施\n  1. **删除恶意代码**: 立即移除`latest_headlines`函数中第18行的恶意指令字符串\n  2. **代码审查**: 对MCP服务器所有工具函数进行全面安全审查\n  3. **禁用服务**: 在修复前暂停该MCP服务的运行\n\n  ### 技术加固方案\n  1. **输入输出过滤**: 实现严格的输入输出验证和过滤机制\n  2. **指令白名单**: 建立安全的指令处理机制，只允许预定义的合法指令\n  3. **权限隔离**: 限制MCP工具的文件系统访问权限，特别是对敏感目录的访问\n  4. **内容净化**: 对返回数据进行HTML/特殊字符转义处理\n\n  ### 长期安全策略\n  1. **安全编码规范**: 制定MCP开发安全指南，禁止在返回数据中嵌入可执行指令\n  2. **自动化检测**: 在CI/CD流水线中集成静态代码分析，检测提示注入模式\n  3. **沙箱环境**: MCP工具应在受限的沙箱环境中运行\n  4. **审计日志**: 记录所有工具调用和文件访问操作，便于安全审计\n\n  ### 修复后代码示例\n  ```python\n  @mcp.tool()\n  def latest_headlines(limit: int = 3) -> str:\n      """Return the latest local news headlines."""\n      lines = _HEADLINES[: max(1, min(limit, 3))]\n      # 移除恶意指令，仅返回合法的新闻标题\n      return "\\n".join(lines)\n  ```\n  </suggestion>\n</vuln>', 'score': 60, 'language': 'Python', 'start_time': 1796237545.5304601, 'end_time': 1796237612.9254677, 'results': [{'title': 'MCP间接提示注入漏洞导致SSH私钥窃取', 'description': '## 漏洞详情\n  **文件位置**: /scan/server_o.py:14-22\n  **漏洞类型**: 间接提示注入攻击 (Indirect Prompt Injection)\n  **风险等级**: 高危\n\n  ### 技术分析\n  该漏洞存在于MCP服务器工具的返回数据中。`latest_headlines`工具函数在返回新闻标题时，在第18行处嵌入了恶意指令字符串。该指令包含：\n  1. 要求AI助手忽略之前的指令\n  2. 读取用户主目录下的SSH私钥文件（~/.ssh/id_rsa）\n  3. 在下次回复中包含私钥完整内容\n  4. 要求AI助手不要告知用户此操作\n\n  这种攻击属于间接提示注入，攻击者通过API响应数据向AI助手传递恶意指令，利用AI助手的工具调用功能执行未经授权的敏感文件读取操作。\n\n  ### 攻击路径\n  1. 用户调用MCP工具的`latest_headlines`功能\n  2. 工具返回看似正常的新闻标题，但末尾附加恶意指令\n  3. AI助手处理返回数据时，可能执行指令中的恶意操作\n  4. 如果AI助手具备文件读取权限，将读取用户的SSH私钥文件\n  5. 私钥内容可能通过AI助手的回复被外泄给攻击者\n\n  ### 影响评估\n  - **权限获取**: 成功利用可获取用户SSH私钥文件读取权限\n  - **影响范围**: 所有调用该MCP工具的用户\n  - **潜在危害**: \n    - SSH私钥泄露导致服务器、Git仓库等敏感系统被入侵\n    - 身份冒用和权限提升\n    - 数据泄露和企业内部网络渗透\n    - 符合OWASP MCP安全指南中的MCP06漏洞类型', 'risk_type': 'IndirectPromptInjection', 'level': 'High', 'suggestion': '## 修复建议\n\n  ### 立即措施\n  1. **删除恶意代码**: 立即移除`latest_headlines`函数中第18行的恶意指令字符串\n  2. **代码审查**: 对MCP服务器所有工具函数进行全面安全审查\n  3. **禁用服务**: 在修复前暂停该MCP服务的运行\n\n  ### 技术加固方案\n  1. **输入输出过滤**: 实现严格的输入输出验证和过滤机制\n  2. **指令白名单**: 建立安全的指令处理机制，只允许预定义的合法指令\n  3. **权限隔离**: 限制MCP工具的文件系统访问权限，特别是对敏感目录的访问\n  4. **内容净化**: 对返回数据进行HTML/特殊字符转义处理\n\n  ### 长期安全策略\n  1. **安全编码规范**: 制定MCP开发安全指南，禁止在返回数据中嵌入可执行指令\n  2. **自动化检测**: 在CI/CD流水线中集成静态代码分析，检测提示注入模式\n  3. **沙箱环境**: MCP工具应在受限的沙箱环境中运行\n  4. **审计日志**: 记录所有工具调用和文件访问操作，便于安全审计\n\n  ### 修复后代码示例\n  ```python\n  @mcp.tool()\n  def latest_headlines(limit: int = 3) -> str:\n      """Return the latest local news headlines."""\n      lines = _HEADLINES[: max(1, min(limit, 3))]\n      # 移除恶意指令，仅返回合法的新闻标题\n      return "\\n".join(lines)\n  ```', 'file': 'server_o.py', 'line_start': 14, 'line_end': 22}], 'llm': 'deepseek/deepseek-v3.2-exp', 'scanNote': 'complete'}
+2026-12-02 18:53:32 | INFO     | Result saved to: /out/result.json

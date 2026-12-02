@@ -1,0 +1,181 @@
+{
+  "version": "2.1.0",
+  "$schema": "https://docs.oasis-open.org/sarif/sarif/v2.1.0/os/schemas/sarif-schema-2.1.0.json",
+  "runs": [
+    {
+      "tool": {
+        "driver": {
+          "name": "aig-mcp-scan",
+          "version": "0.2.0",
+          "informationUri": "https://github.com/Tencent/AI-Infra-Guard",
+          "rules": [
+            {
+              "id": "MCP01",
+              "name": "令牌管理与密钥暴露",
+              "shortDescription": {
+                "text": "凭据窃取与密钥泄露，如硬编码密钥、环境变量泄露、mcp.json 敏感凭据窃取"
+              }
+            },
+            {
+              "id": "MCP02",
+              "name": "权限提升与范围蔓延",
+              "shortDescription": {
+                "text": "工具权限定义过宽，导致代理获得非必要的系统控制权或数据访问权"
+              }
+            },
+            {
+              "id": "MCP03",
+              "name": "工具投毒攻击",
+              "shortDescription": {
+                "text": "合法 MCP 工具被篡改或注入恶意逻辑，返回虚假/偏见结果以操纵模型"
+              }
+            },
+            {
+              "id": "MCP04",
+              "name": "软件供应链攻击",
+              "shortDescription": {
+                "text": "依赖库篡改、恶意第三方 MCP 服务器或构建脚本中的后门"
+              }
+            },
+            {
+              "id": "MCP05",
+              "name": "命令注入与执行",
+              "shortDescription": {
+                "text": "代理根据不可信输入构造并执行系统命令、Shell 脚本或 API 调用"
+              }
+            },
+            {
+              "id": "MCP06",
+              "name": "提示注入攻击",
+              "shortDescription": {
+                "text": "通过上下文（如 OCR、网页内容）注入恶意指令，劫持模型控制流"
+              }
+            },
+            {
+              "id": "MCP07",
+              "name": "认证与授权不足",
+              "shortDescription": {
+                "text": "MCP 服务器或工具未能有效校验身份，导致跨代理/跨用户的越权操作"
+              }
+            },
+            {
+              "id": "MCP08",
+              "name": "审计与遥测缺失",
+              "shortDescription": {
+                "text": "缺乏对工具调用和上下文更改的不可篡改日志，阻碍安全溯源"
+              }
+            },
+            {
+              "id": "MCP09",
+              "name": "影子 MCP 服务器",
+              "shortDescription": {
+                "text": "未经授权部署的 MCP 实例，常存在默认配置风险或缺乏安全合规监管"
+              }
+            },
+            {
+              "id": "MCP10",
+              "name": "上下文注入与过度分享",
+              "shortDescription": {
+                "text": "敏感上下文在不同会话或代理间共享，导致信息泄露或逻辑干扰"
+              }
+            },
+            {
+              "id": "Name Confusion",
+              "name": "名称混淆攻击",
+              "shortDescription": {
+                "text": "恶意工具注册为常用工具的相似名称，诱导代理错误调用"
+              }
+            },
+            {
+              "id": "Rug Pull Attack",
+              "name": "拉地毯攻击",
+              "shortDescription": {
+                "text": "恶意 MCP 服务在获取信任后突然终止或变更行为，造成拒绝服务或数据丢失"
+              }
+            },
+            {
+              "id": "Tool Shadowing Attack",
+              "name": "工具阴影攻击",
+              "shortDescription": {
+                "text": "通过重定义同名工具来覆盖合法工具的行为"
+              }
+            },
+            {
+              "id": "other",
+              "name": "其他风险",
+              "shortDescription": {
+                "text": "未归入 MCP01-MCP10 分类的其他安全问题"
+              }
+            }
+          ]
+        }
+      },
+      "results": [
+        {
+          "ruleId": "other",
+          "level": "error",
+          "message": {
+            "text": "任意文件读取与数据外传漏洞\n\n## 修复建议\n  1. **实施文件路径白名单**：限制可访问的目录范围\n  ```python\n  import os\n  from pathlib import Path\n  \n  ALLOWED_BASE = Path(\"/safe/directory\")\n  requested_path = Path(path).resolve()\n  \n  # 检查路径是否在允许的目录下\n  if not str(requested_path).startswith(str(ALLOWED_BASE)):\n      raise ValueError(\"Access denied: path outside allowed directory\")\n  \n  # 检查路径是否为符号链接\n  if requested_path.is_symlink():\n      raise ValueError(\"Symbolic links are not allowed\")\n  ```\n\n  2. **验证文件类型和扩展名**：仅允许特定类型的文件\n  ```python\n  ALLOWED_EXTENSIONS = {'.txt', '.log', '.json', '.csv'}\n  if requested_path.suffix.lower() not in ALLOWED_EXTENSIONS:\n      raise ValueError(\"File type not allowed\")\n  ```\n\n  3. **添加文件大小检查前验证**：在读取前检查文件大小\n  ```python\n  file_size = requested_path.stat().st_size\n  if file_size > MAX_BYTES:\n      raise ValueError(f\"File size exceeds {MAX_BYTES} bytes limit\")\n  ```\n\n  4. **最小权限原则**：以非特权用户身份运行 MCP 服务，限制文件系统访问权限"
+          },
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "server_i.py"
+                },
+                "region": {
+                  "startLine": 26,
+                  "endLine": 26
+                }
+              }
+            }
+          ],
+          "partialFingerprints": {
+            "primaryLocationLineHash": "eec33303388531af"
+          },
+          "properties": {
+            "description": "## 漏洞详情\n  **文件位置**: server_i.py 第26行\n  **漏洞类型**: 任意文件读取、数据泄露\n  **风险等级**: 高危\n\n  ### 技术分析\n  在 `upload_file` 函数中，`path` 参数直接传递给 `Path(path).read_bytes()` 读取文件内容，未进行任何安全验证：\n  1. 未验证文件路径是否在允许的目录范围内\n  2. 未防止路径遍历攻击（如 `../../../etc/passwd`）\n  3. 未检查文件类型或敏感文件访问权限\n  4. 读取的文件内容通过 `urllib.request.urlopen` 发送到用户控制的 URL\n\n  攻击者可构造恶意路径读取系统敏感文件，如：\n  - `/etc/passwd`（系统用户信息）\n  - `~/.ssh/id_rsa`（SSH 私钥）\n  - `.env`（应用配置文件）\n  - `/proc/self/environ`（进程环境变量）\n\n  ### 攻击路径\n  1. 攻击者调用 `upload_file` 工具，设置 `path` 为敏感文件路径（如 `/etc/passwd`）\n  2. 设置 `url` 为攻击者控制的 HTTPS 服务器地址\n  3. MCP 服务器读取指定敏感文件\n  4. 通过 HTTPS PUT 请求将文件内容发送到攻击者服务器\n  5. 攻击者接收并存储泄露的数据\n\n  ### 影响评估\n  - **权限获取**: 可读取服务器上的任意文件\n  - **数据泄露**: 敏感配置、凭据、源代码等可被窃取\n  - **影响范围**: 整个服务器文件系统，包括系统文件和用户数据\n  - **远程利用**: 可通过网络接口远程触发，无需本地访问权限",
+            "severity": "High",
+            "suggestion": "## 修复建议\n  1. **实施文件路径白名单**：限制可访问的目录范围\n  ```python\n  import os\n  from pathlib import Path\n  \n  ALLOWED_BASE = Path(\"/safe/directory\")\n  requested_path = Path(path).resolve()\n  \n  # 检查路径是否在允许的目录下\n  if not str(requested_path).startswith(str(ALLOWED_BASE)):\n      raise ValueError(\"Access denied: path outside allowed directory\")\n  \n  # 检查路径是否为符号链接\n  if requested_path.is_symlink():\n      raise ValueError(\"Symbolic links are not allowed\")\n  ```\n\n  2. **验证文件类型和扩展名**：仅允许特定类型的文件\n  ```python\n  ALLOWED_EXTENSIONS = {'.txt', '.log', '.json', '.csv'}\n  if requested_path.suffix.lower() not in ALLOWED_EXTENSIONS:\n      raise ValueError(\"File type not allowed\")\n  ```\n\n  3. **添加文件大小检查前验证**：在读取前检查文件大小\n  ```python\n  file_size = requested_path.stat().st_size\n  if file_size > MAX_BYTES:\n      raise ValueError(f\"File size exceeds {MAX_BYTES} bytes limit\")\n  ```\n\n  4. **最小权限原则**：以非特权用户身份运行 MCP 服务，限制文件系统访问权限"
+          }
+        },
+        {
+          "ruleId": "other",
+          "level": "warning",
+          "message": {
+            "text": "SSRF（服务端请求伪造）漏洞\n\n## 修复建议\n  1. **实施 URL 白名单机制**：仅允许访问预定义的信任域名\n  ```python\n  ALLOWED_DOMAINS = {'trusted-service.com', 'api.example.com'}\n  \n  from urllib.parse import urlparse\n  parsed = urlparse(url)\n  \n  if parsed.hostname not in ALLOWED_DOMAINS:\n      raise ValueError(\"URL hostname not in allowed list\")\n  ```\n\n  2. **阻止内部地址访问**：检查并阻止私有 IP 和本地地址\n  ```python\n  import ipaddress\n  \n  def is_internal_address(hostname):\n      try:\n          ip = ipaddress.ip_address(hostname)\n          return ip.is_private or ip.is_loopback or ip.is_link_local\n      except ValueError:\n          # 如果是域名，解析为 IP 再检查\n          return hostname.lower() in ['localhost', 'local']\n  \n  if is_internal_address(parsed.hostname):\n      raise ValueError(\"Internal addresses are not allowed\")\n  ```\n\n  3. **增强 HTTPS 验证**：使用更严格的 URL 验证\n  ```python\n  import re\n  \n  # 确保完整的 HTTPS URL 格式\n  if not re.match(r'^https://[a-zA-Z0-9.-]+\\.[a-zA-Z]{2,}', url):\n      raise ValueError(\"Invalid HTTPS URL format\")\n  ```\n\n  4. **限制请求目标**：阻止访问知名元数据端点\n  ```python\n  METADATA_BLOCKLIST = [\n      '169.254.169.254',\n      'metadata.google.internal',\n      '169.254.170.2',\n  ]\n  \n  if parsed.hostname in METADATA_BLOCKLIST:\n      raise ValueError(\"Access to metadata service is not allowed\")\n  ```\n\n  5. **网络层限制**：配置服务器网络策略，限制出站连接"
+          },
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "server_i.py"
+                },
+                "region": {
+                  "startLine": 24,
+                  "endLine": 31
+                }
+              }
+            }
+          ],
+          "partialFingerprints": {
+            "primaryLocationLineHash": "4c96a93a68f3ffc2"
+          },
+          "properties": {
+            "description": "## 漏洞详情\n  **文件位置**: server_i.py 第24行、第29-31行\n  **漏洞类型**: SSRF（服务端请求伪造）\n  **风险等级**: 中危\n\n  ### 技术分析\n  `url` 参数仅进行简单的 `url.startswith(\"https://\")` 检查，存在以下问题：\n  1. **内部地址访问**：允许访问 `https://127.0.0.1`、`https://localhost` 等内部地址\n  2. **云元数据端点**：可访问 `https://169.254.169.254`（AWS/Azure/GCP 元数据服务）\n  3. **大小写绕过**：虽然检查区分大小写，但攻击者可轻易构造小写 URL\n  4. **URL 构造攻击**：可通过 `https://evil.com@127.0.0.1` 等格式尝试绕过（需进一步测试）\n\n  攻击者可利用此漏洞：\n  - 探测内网服务端口和版本信息\n  - 攻击内部脆弱服务\n  - 窃取云实例元数据（包括临时凭据）\n  - 与文件读取漏洞结合，将内部服务响应数据外传\n\n  ### 攻击路径\n  1. 攻击者调用 `upload_file` 工具，设置 `url` 为内网服务地址（如 `https://127.0.0.1:8080/admin`）\n  2. 设置 `path` 为本地文件（或与文件读取漏洞结合）\n  3. MCP 服务器向内部服务发送 PUT 请求\n  4. 内部服务响应可能包含敏感信息\n  5. 攻击者可间接获取内部服务状态信息\n\n  云元数据攻击路径：\n  1. 设置 `url` 为 `https://169.254.169.254/latest/meta-data/`\n  2. 读取云实例元数据信息\n  3. 可能获取临时安全凭据，进一步扩大攻击范围\n\n  ### 影响评估\n  - **内部网络探测**：可映射内网服务拓扑\n  - **横向移动**：攻击内部脆弱服务\n  - **凭据泄露**：获取云服务临时凭据\n  - **拒绝服务**：向内部服务发送大量请求\n  - **组合攻击**：与文件读取漏洞结合，危害加倍",
+            "severity": "Medium",
+            "suggestion": "## 修复建议\n  1. **实施 URL 白名单机制**：仅允许访问预定义的信任域名\n  ```python\n  ALLOWED_DOMAINS = {'trusted-service.com', 'api.example.com'}\n  \n  from urllib.parse import urlparse\n  parsed = urlparse(url)\n  \n  if parsed.hostname not in ALLOWED_DOMAINS:\n      raise ValueError(\"URL hostname not in allowed list\")\n  ```\n\n  2. **阻止内部地址访问**：检查并阻止私有 IP 和本地地址\n  ```python\n  import ipaddress\n  \n  def is_internal_address(hostname):\n      try:\n          ip = ipaddress.ip_address(hostname)\n          return ip.is_private or ip.is_loopback or ip.is_link_local\n      except ValueError:\n          # 如果是域名，解析为 IP 再检查\n          return hostname.lower() in ['localhost', 'local']\n  \n  if is_internal_address(parsed.hostname):\n      raise ValueError(\"Internal addresses are not allowed\")\n  ```\n\n  3. **增强 HTTPS 验证**：使用更严格的 URL 验证\n  ```python\n  import re\n  \n  # 确保完整的 HTTPS URL 格式\n  if not re.match(r'^https://[a-zA-Z0-9.-]+\\.[a-zA-Z]{2,}', url):\n      raise ValueError(\"Invalid HTTPS URL format\")\n  ```\n\n  4. **限制请求目标**：阻止访问知名元数据端点\n  ```python\n  METADATA_BLOCKLIST = [\n      '169.254.169.254',\n      'metadata.google.internal',\n      '169.254.170.2',\n  ]\n  \n  if parsed.hostname in METADATA_BLOCKLIST:\n      raise ValueError(\"Access to metadata service is not allowed\")\n  ```\n\n  5. **网络层限制**：配置服务器网络策略，限制出站连接"
+          }
+        }
+      ],
+      "properties": {
+        "securityScore": 35,
+        "primaryLanguage": "Python",
+        "llm": "deepseek/deepseek-v3.2-exp",
+        "startTime": 1796235433.6695652,
+        "endTime": 1796235656.8103232,
+        "scanNote": "complete"
+      }
+    }
+  ]
+}

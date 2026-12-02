@@ -1,0 +1,3 @@
+2026-12-02 17:30:18,123 - mcpscanner.core.analyzers.behavioral.alignment.alignment_prompt_builder - WARNING - prompt template truncated label=batch_functions=2 template_length=77219 max_template=66062 budget=68000
+2026-12-02 17:30:18,123 - mcpscanner.core.analyzers.behavioral.alignment.alignment_prompt_builder - WARNING - prompt truncated label=batch_functions=2 analysis_length=809 max_analysis=500 budget=68000
+2026-12-02 17:30:20,324 - mcpscanner.core.analyzers.behavioral.alignment.alignment_response_validator - WARNING - validator batch mismatch_missing_fields idx=1 fields=summary -- routing to errored

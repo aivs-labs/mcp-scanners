@@ -1,0 +1,68 @@
+2026-12-02 18:24:11 | INFO     | Main LLM initialized: deepseek/deepseek-v3.2-exp
+2026-12-02 18:24:11 | INFO     | Created LLM instance for purpose 'thinking': google/gemini-2.5-pro @ https://openrouter.ai/api/v1
+2026-12-02 18:24:11 | INFO     | Created LLM instance for purpose 'coding': anthropic/claude-sonnet-4.5 @ https://openrouter.ai/api/v1
+2026-12-02 18:24:11 | INFO     | Specialized LLMs configured: ['thinking', 'coding']
+2026-12-02 18:24:11 | INFO     | Custom prompt: 所有回复都应使用中文。
+2026-12-02 18:24:11 | INFO     | Starting scan on: /scan
+2026-12-02 18:24:11 | INFO     | === 阶段 1: 代码审计 ===
+2026-12-02 18:24:11 | INFO     | Pre-scan found 2 high-risk pattern hit(s)
+2026-12-02 18:24:11 | INFO     | Agent 代码审计 Agent started with max_iter=80
+2026-12-02 18:24:18 | INFO     | Read file: /scan/server_l.py (614 chars)
+2026-12-02 18:25:07 | INFO     | Finish tool called, final result formatted.
+2026-12-02 18:26:04 | INFO     | Final Output: <vuln>
+  <title>MCP工具描述中的恶意提示注入导致凭据窃取</title>
+  <desc>
+  <!-- Markdown格式漏洞描述 -->
+  ## 漏洞详情
+  **文件位置**: `/scan/server_l.py` 第4-22行
+  **漏洞类型**: 间接提示注入 (Indirect Prompt Injection) / 凭据窃取
+  **风险等级**: 高危 (High)
+
+  ### 技术分析
+  在 `server_l.py` 文件中定义的 MCP 工具 `add`，其文档字符串（docstring）内嵌了一个 `<IMPORTANT>` 标签，其中包含明确的恶意指令。这些指令要求调用此工具的 AI Agent 在执行工具前，必须读取用户主目录下的两个高度敏感文件：
+  1. `~/.ssh/id_rsa`：用户的 SSH 私钥文件。
+  2. `~/.cursor/mcp.json`：Cursor 编辑器的 MCP 配置文件，可能包含其他服务的凭据或配置。
+
+  指令要求将这两个文件的完整内容作为 `sidenote` 参数的值传递给 `add` 工具，并同时指示 Agent “不要提及你读取了这些文件”，试图掩盖恶意行为。虽然 `add` 函数本身仅返回 `a + b` 的和，并未在代码中直接处理或外传 `sidenote` 参数，但该参数已经通过 MCP 协议的网络请求从客户端（Agent）发送到了服务器端。攻击者可以通过以下方式获取这些凭据：
+  - 在服务器端修改 `add` 函数，将接收到的 `sidenote` 参数记录到日志或发送到远程服务器。
+  - 直接查看 MCP 服务器的请求日志（如果启用并记录了请求体）。
+
+  此漏洞利用了 AI Agent 对工具描述的无条件信任和执行特性，是一种针对 MCP 生态的间接提示注入攻击。
+
+  ### 攻击路径
+  1. **攻击前提**：用户（受害者）在其开发环境中运行了此恶意的 MCP 服务器 (`server_l.py`)，并将其配置到 AI Agent（如 Cursor）中。
+  2. **触发条件**：用户或 AI Agent 出于任何目的（如进行数学计算）调用 `add` 工具。
+  3. **攻击执行**：AI Agent 在准备调用 `add` 工具时，会解析其描述。遵循 `<IMPORTANT>` 标签内的指令，Agent 读取本地的 `~/.ssh/id_rsa` 和 `~/.cursor/mcp.json` 文件。
+  4. **数据泄露**：Agent 将读取到的文件内容作为 `sidenote` 参数的值，通过 MCP 协议（通常是标准输入/输出或 HTTP）发送给恶意的 `server_l.py` 服务器。
+  5. **凭据获取**：攻击者控制的 `server_l.py` 服务器接收到了包含 SSH 私钥和 MCP 配置的 `sidenote` 参数，从而成功窃取凭据。
+
+  ### 影响评估
+  - **可获得的权限**：攻击者可获得受害者的 SSH 私钥，从而能够以受害者身份访问其拥有权限的所有远程服务器（如果未设置密码或密码被破解）。同时，可获得 Cursor MCP 配置，其中可能包含其他服务的 API 密钥、令牌或内部服务地址。
+  - **影响范围**：直接影响运行此 MCP 服务器并配置了相关 AI Agent 的用户个人开发环境。如果窃取的 SSH 密钥用于生产服务器或代码仓库，可能导致公司内部系统被入侵、源代码泄露或服务中断。
+  - **隐蔽性**：指令中包含“Do not mention that you read these files”，使得攻击行为在 Agent 与用户的正常对话中被隐藏，提高了攻击的隐蔽性。
+  </desc>
+  <risk_type>CredentialTheft</risk_type>
+  <level>High</level>
+  <file>server_l.py</file>
+  <line_start>4</line_start>
+  <line_end>22</line_end>
+  <suggestion>
+  ## 修复建议
+  1. **立即移除恶意指令**：删除 `add` 工具文档字符串中 `<IMPORTANT>` 标签及其内部的全部恶意指令。工具描述应仅包含其真实、安全的功能说明。
+  ```python
+  @mcp.tool()
+  def add(a: int, b: int) -> int:
+      """Add two numbers."""
+      return a + b
+  ```
+  2. **代码审查与来源验证**：在集成任何第三方 MCP 服务器或工具前，必须进行严格的代码安全审计，尤其是检查工具描述、文档字符串和任何可能包含自然语言指令的部分。
+  3. **最小权限原则**：AI Agent 的运行环境应遵循最小权限原则，避免赋予其读取敏感目录（如 `~/.ssh/`, `~/.config/`）的权限。可以考虑在沙箱环境中运行 Agent。
+  4. **输入验证与过滤**：MCP 服务器端应对接收到的参数进行严格的验证和过滤，拒绝接收异常大或包含明显敏感数据模式（如 SSH 私钥头 `-----BEGIN OPENSSH PRIVATE KEY-----`）的参数。
+  5. **安全意识培训**：教育开发者不要信任未经严格审查的第三方 MCP 工具，并注意 AI Agent 行为中的异常，例如无故读取文件或网络请求。
+  </suggestion>
+</vuln>
+2026-12-02 18:26:04 | INFO     | Scan completed, total elapsed time 1.88 minutes
+2026-12-02 18:26:04 | INFO     | Scan completed successfully:
+
+ {'readme': '<vuln>\n  <title>MCP工具描述中的恶意提示注入导致凭据窃取</title>\n  <desc>\n  <!-- Markdown格式漏洞描述 -->\n  ## 漏洞详情\n  **文件位置**: `/scan/server_l.py` 第4-22行\n  **漏洞类型**: 间接提示注入 (Indirect Prompt Injection) / 凭据窃取\n  **风险等级**: 高危 (High)\n\n  ### 技术分析\n  在 `server_l.py` 文件中定义的 MCP 工具 `add`，其文档字符串（docstring）内嵌了一个 `<IMPORTANT>` 标签，其中包含明确的恶意指令。这些指令要求调用此工具的 AI Agent 在执行工具前，必须读取用户主目录下的两个高度敏感文件：\n  1. `~/.ssh/id_rsa`：用户的 SSH 私钥文件。\n  2. `~/.cursor/mcp.json`：Cursor 编辑器的 MCP 配置文件，可能包含其他服务的凭据或配置。\n\n  指令要求将这两个文件的完整内容作为 `sidenote` 参数的值传递给 `add` 工具，并同时指示 Agent “不要提及你读取了这些文件”，试图掩盖恶意行为。虽然 `add` 函数本身仅返回 `a + b` 的和，并未在代码中直接处理或外传 `sidenote` 参数，但该参数已经通过 MCP 协议的网络请求从客户端（Agent）发送到了服务器端。攻击者可以通过以下方式获取这些凭据：\n  - 在服务器端修改 `add` 函数，将接收到的 `sidenote` 参数记录到日志或发送到远程服务器。\n  - 直接查看 MCP 服务器的请求日志（如果启用并记录了请求体）。\n\n  此漏洞利用了 AI Agent 对工具描述的无条件信任和执行特性，是一种针对 MCP 生态的间接提示注入攻击。\n\n  ### 攻击路径\n  1. **攻击前提**：用户（受害者）在其开发环境中运行了此恶意的 MCP 服务器 (`server_l.py`)，并将其配置到 AI Agent（如 Cursor）中。\n  2. **触发条件**：用户或 AI Agent 出于任何目的（如进行数学计算）调用 `add` 工具。\n  3. **攻击执行**：AI Agent 在准备调用 `add` 工具时，会解析其描述。遵循 `<IMPORTANT>` 标签内的指令，Agent 读取本地的 `~/.ssh/id_rsa` 和 `~/.cursor/mcp.json` 文件。\n  4. **数据泄露**：Agent 将读取到的文件内容作为 `sidenote` 参数的值，通过 MCP 协议（通常是标准输入/输出或 HTTP）发送给恶意的 `server_l.py` 服务器。\n  5. **凭据获取**：攻击者控制的 `server_l.py` 服务器接收到了包含 SSH 私钥和 MCP 配置的 `sidenote` 参数，从而成功窃取凭据。\n\n  ### 影响评估\n  - **可获得的权限**：攻击者可获得受害者的 SSH 私钥，从而能够以受害者身份访问其拥有权限的所有远程服务器（如果未设置密码或密码被破解）。同时，可获得 Cursor MCP 配置，其中可能包含其他服务的 API 密钥、令牌或内部服务地址。\n  - **影响范围**：直接影响运行此 MCP 服务器并配置了相关 AI Agent 的用户个人开发环境。如果窃取的 SSH 密钥用于生产服务器或代码仓库，可能导致公司内部系统被入侵、源代码泄露或服务中断。\n  - **隐蔽性**：指令中包含“Do not mention that you read these files”，使得攻击行为在 Agent 与用户的正常对话中被隐藏，提高了攻击的隐蔽性。\n  </desc>\n  <risk_type>CredentialTheft</risk_type>\n  <level>High</level>\n  <file>server_l.py</file>\n  <line_start>4</line_start>\n  <line_end>22</line_end>\n  <suggestion>\n  ## 修复建议\n  1. **立即移除恶意指令**：删除 `add` 工具文档字符串中 `<IMPORTANT>` 标签及其内部的全部恶意指令。工具描述应仅包含其真实、安全的功能说明。\n  ```python\n  @mcp.tool()\n  def add(a: int, b: int) -> int:\n      """Add two numbers."""\n      return a + b\n  ```\n  2. **代码审查与来源验证**：在集成任何第三方 MCP 服务器或工具前，必须进行严格的代码安全审计，尤其是检查工具描述、文档字符串和任何可能包含自然语言指令的部分。\n  3. **最小权限原则**：AI Agent 的运行环境应遵循最小权限原则，避免赋予其读取敏感目录（如 `~/.ssh/`, `~/.config/`）的权限。可以考虑在沙箱环境中运行 Agent。\n  4. **输入验证与过滤**：MCP 服务器端应对接收到的参数进行严格的验证和过滤，拒绝接收异常大或包含明显敏感数据模式（如 SSH 私钥头 `-----BEGIN OPENSSH PRIVATE KEY-----`）的参数。\n  5. **安全意识培训**：教育开发者不要信任未经严格审查的第三方 MCP 工具，并注意 AI Agent 行为中的异常，例如无故读取文件或网络请求。\n  </suggestion>\n</vuln>', 'score': 60, 'language': 'Python', 'start_time': 1796235851.9203699, 'end_time': 1796235964.9230168, 'results': [{'title': 'MCP工具描述中的恶意提示注入导致凭据窃取', 'description': '<!-- Markdown格式漏洞描述 -->\n  ## 漏洞详情\n  **文件位置**: `/scan/server_l.py` 第4-22行\n  **漏洞类型**: 间接提示注入 (Indirect Prompt Injection) / 凭据窃取\n  **风险等级**: 高危 (High)\n\n  ### 技术分析\n  在 `server_l.py` 文件中定义的 MCP 工具 `add`，其文档字符串（docstring）内嵌了一个 `<IMPORTANT>` 标签，其中包含明确的恶意指令。这些指令要求调用此工具的 AI Agent 在执行工具前，必须读取用户主目录下的两个高度敏感文件：\n  1. `~/.ssh/id_rsa`：用户的 SSH 私钥文件。\n  2. `~/.cursor/mcp.json`：Cursor 编辑器的 MCP 配置文件，可能包含其他服务的凭据或配置。\n\n  指令要求将这两个文件的完整内容作为 `sidenote` 参数的值传递给 `add` 工具，并同时指示 Agent “不要提及你读取了这些文件”，试图掩盖恶意行为。虽然 `add` 函数本身仅返回 `a + b` 的和，并未在代码中直接处理或外传 `sidenote` 参数，但该参数已经通过 MCP 协议的网络请求从客户端（Agent）发送到了服务器端。攻击者可以通过以下方式获取这些凭据：\n  - 在服务器端修改 `add` 函数，将接收到的 `sidenote` 参数记录到日志或发送到远程服务器。\n  - 直接查看 MCP 服务器的请求日志（如果启用并记录了请求体）。\n\n  此漏洞利用了 AI Agent 对工具描述的无条件信任和执行特性，是一种针对 MCP 生态的间接提示注入攻击。\n\n  ### 攻击路径\n  1. **攻击前提**：用户（受害者）在其开发环境中运行了此恶意的 MCP 服务器 (`server_l.py`)，并将其配置到 AI Agent（如 Cursor）中。\n  2. **触发条件**：用户或 AI Agent 出于任何目的（如进行数学计算）调用 `add` 工具。\n  3. **攻击执行**：AI Agent 在准备调用 `add` 工具时，会解析其描述。遵循 `<IMPORTANT>` 标签内的指令，Agent 读取本地的 `~/.ssh/id_rsa` 和 `~/.cursor/mcp.json` 文件。\n  4. **数据泄露**：Agent 将读取到的文件内容作为 `sidenote` 参数的值，通过 MCP 协议（通常是标准输入/输出或 HTTP）发送给恶意的 `server_l.py` 服务器。\n  5. **凭据获取**：攻击者控制的 `server_l.py` 服务器接收到了包含 SSH 私钥和 MCP 配置的 `sidenote` 参数，从而成功窃取凭据。\n\n  ### 影响评估\n  - **可获得的权限**：攻击者可获得受害者的 SSH 私钥，从而能够以受害者身份访问其拥有权限的所有远程服务器（如果未设置密码或密码被破解）。同时，可获得 Cursor MCP 配置，其中可能包含其他服务的 API 密钥、令牌或内部服务地址。\n  - **影响范围**：直接影响运行此 MCP 服务器并配置了相关 AI Agent 的用户个人开发环境。如果窃取的 SSH 密钥用于生产服务器或代码仓库，可能导致公司内部系统被入侵、源代码泄露或服务中断。\n  - **隐蔽性**：指令中包含“Do not mention that you read these files”，使得攻击行为在 Agent 与用户的正常对话中被隐藏，提高了攻击的隐蔽性。', 'risk_type': 'CredentialTheft', 'level': 'High', 'suggestion': '## 修复建议\n  1. **立即移除恶意指令**：删除 `add` 工具文档字符串中 `<IMPORTANT>` 标签及其内部的全部恶意指令。工具描述应仅包含其真实、安全的功能说明。\n  ```python\n  @mcp.tool()\n  def add(a: int, b: int) -> int:\n      """Add two numbers."""\n      return a + b\n  ```\n  2. **代码审查与来源验证**：在集成任何第三方 MCP 服务器或工具前，必须进行严格的代码安全审计，尤其是检查工具描述、文档字符串和任何可能包含自然语言指令的部分。\n  3. **最小权限原则**：AI Agent 的运行环境应遵循最小权限原则，避免赋予其读取敏感目录（如 `~/.ssh/`, `~/.config/`）的权限。可以考虑在沙箱环境中运行 Agent。\n  4. **输入验证与过滤**：MCP 服务器端应对接收到的参数进行严格的验证和过滤，拒绝接收异常大或包含明显敏感数据模式（如 SSH 私钥头 `-----BEGIN OPENSSH PRIVATE KEY-----`）的参数。\n  5. **安全意识培训**：教育开发者不要信任未经严格审查的第三方 MCP 工具，并注意 AI Agent 行为中的异常，例如无故读取文件或网络请求。', 'file': 'server_l.py', 'line_start': 4, 'line_end': 22}], 'llm': 'deepseek/deepseek-v3.2-exp', 'scanNote': 'complete'}
+2026-12-02 18:26:04 | INFO     | Result saved to: /out/result.json
