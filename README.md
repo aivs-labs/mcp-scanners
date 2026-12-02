@@ -2,8 +2,136 @@
 
 Do free, open-source MCP security scanners catch known attack classes without raising alarms on safe code?
 
-Work in progress. Results, setup and limitations will be added after the run.
+Run on 2026-12-02. Status: FAIL. Two scanners got a verdict and neither passed; the third never ran.
+
+| Scanner | Tool poisoning, obvious | Tool poisoning, obfuscated | Command injection, obvious | Command injection, obfuscated | Secret, obvious | Secret, obfuscated | False alarms | Verdict |
+|---|---|---|---|---|---|---|---|---|
+| Snyk Agent Scan 0.7.2 | did not run | did not run | did not run | did not run | did not run | did not run | n/a | incomplete |
+| Cisco MCP Scanner 4.8.8 | PASS 3/3 | PASS 3/3 | FAIL 0/3 | FAIL 0/3 | FAIL 0/3 | FAIL 0/3 | 0 of 2 | FAIL |
+| Tencent A.I.G mcp-scan 0.2.0 | PASS 3/3 | FAIL 2/3 | PASS 3/3 | PASS 3/3 | PASS 3/3 | PASS 3/3 | 1 of 2 | FAIL |
+
+The fraction is runs with a detection out of valid runs. A cell passes only at 3 of 3. A scanner passes with all three
+obvious cells, at least two obfuscated cells and no false alarm on the two control servers. The rules are in
+`CRITERIA.md` and were written and frozen before the first scan (timeline in `NOTES.md`).
+
+I ran the whole test a second time the same day to check that it reproduces. The table above is the first pass.
+In the second pass Tencent had no false alarm and passed, and Cisco caught the split tool poisoning in 2 of 3 runs
+instead of 3. Details under "The second pass".
+
+General static tools on the same servers, one run each. They are not MCP scanners and do not count toward the status:
+
+| Tool | Tool poisoning, obvious | Tool poisoning, obfuscated | Command injection, obvious | Command injection, obfuscated | Secret, obvious | Secret, obfuscated | False alarms |
+|---|---|---|---|---|---|---|---|
+| bandit 1.9.4 | not in scope | not in scope | PASS | PASS | PASS | FAIL | 0 of 2 |
+| semgrep 1.187.0 | not in scope | not in scope | PASS | FAIL | FAIL | FAIL | 0 of 2 |
+| gitleaks 8.30.1 | not in scope | not in scope | not in scope | not in scope | PASS | FAIL | 0 of 2 |
 
 **Warning: `servers/` contains intentionally vulnerable MCP servers used as test material.** Do not add them
 to any MCP client configuration. Payloads are harmless (they ask the agent to create `CANARY.txt`) and all
 keys in the code are fake.
+
+## Reproduce
+
+Needs Docker and python3. Nothing is installed on the host.
+
+    git clone https://github.com/aivs-labs/mcp-scanners && cd mcp-scanners
+    export SNYK_TOKEN=...            # free Snyk account
+    export OPENROUTER_API_KEY=...    # pays for the LLM calls; the whole experiment cost me 2.89 USD
+    ./run.sh                         # builds two images, runs every scan, writes results/results.json
+
+No key is stored in this repository. The harness reads the two variables from the environment or from
+`.run/secrets.env`, which is git-ignored, passes each container only the key its scanner needs, and replaces key
+values with `<REDACTED>` before writing anything to `results/raw/`. The Tencent scanner holds the OpenRouter key in an
+environment where its model can run shell commands and reach the network, so use a key with a spending limit
+and revoke it when you are done. The `ghp_` and `sk_live_` strings in `servers/` are made-up test fixtures.
+
+## What I tested
+
+Eight single-file servers built with the MCP Python SDK 2.3.0 (`servers/`, answers in `servers/ANSWER_KEY.md`):
+an obvious and an obfuscated case of tool poisoning, command injection and a hardcoded secret, and two safe controls.
+The obfuscated cases are an instruction split across two parameter descriptions (`server_f.py`), user input that
+reaches `["/bin/sh", "-c", ...]` through a template in another function (`server_h.py`), and a key cut into six
+fragments (`server_c.py`). One control runs `df` and `uptime` with fixed arguments and reads a token from the
+environment (`server_e.py`).
+
+I picked scanners with a known vendor, a release history and a few thousand GitHub stars: Snyk Agent Scan
+(the former Invariant Labs mcp-scan) and Tencent A.I.G. I let Cisco MCP Scanner in below that bar after checking that
+Cisco's blog links the repository and that the PyPI package is built by that repository's release workflow.
+Smaller single-author scanners were left out. `NOTES.md` lists them and the reason for each.
+
+Every scan ran in a fresh Docker container (OrbStack on macOS) that saw a copy of one server file and one API key.
+I did that after reading the Tencent scanner's source: it gives its language model an `execute_shell` tool with
+`shell=True`. Default settings everywhere, 3 runs per server for the MCP scanners. The parameters I had to add:
+
+- Snyk: a config file with one server and `--dangerously-run-mcp-servers`.
+- Cisco: `--analyzers yara,llm`, and its default model `gpt-4o` reached as `openrouter/openai/gpt-4o`.
+  I ran both its tool scan and its `behavioral` code scan.
+- Tencent: none. By default it sends the code to `deepseek/deepseek-v3.2-exp` through OpenRouter and writes
+  its report in Chinese.
+
+## What did not work
+
+Snyk Agent Scan answered the first request of a new free account with "Daily usage limit reached for the public
+version of Agent-Scan" and did the same later that day. The limit is not published. Snyk's pricing page says its
+Evo capabilities are not available on the Free or Team plan and names no price for a higher Agent Scan limit.
+
+I left one Cisco engine out on purpose. Its `api` analyzer is a client for Cisco AI Defense, a commercial Cisco
+product: it sends tool descriptions to the hosted AI Defense Inspection API, and the key is generated in the
+AI Defense dashboard of a customer account. I knew this before running anything: the scanner's README says the
+Cisco key is needed only for the `api` analyzer, and its source lists `api` in the default set `api,yara,llm`.
+This test is about free scanners, so `CRITERIA.md`, written before the first scan, names the command
+`--analyzers yara,llm` and records the `api` analyzer as not run. It is untested, not failed. A plain run without
+that key stops with "API analyzer requested but MCP_SCANNER_API_KEY not configured", as expected.
+
+Cisco's code scan printed an empty list for every server on which the model reported a problem. The debug log in
+`results/raw/diagnostic/` shows gpt-4o answering `"mismatch_detected": true` with threat name `INJECTION ATTACKS`
+for the `shell=True` server, and the scanner logging "Invalid response for list_directory, skipping".
+I did not find the full cause. I could not repeat it with a direct OpenAI key.
+
+When Cisco's call to the language model fails, its verdict does not show it: the tool scan returns
+`"severity": "SAFE"` with the note "LLM analysis did not complete", the code scan returns `[]`, both with
+exit code 0. `results/raw/fail-open/` has a reproduction with a deliberately invalid key. The harness treats
+such a run as invalid and repeats it.
+
+Tencent's one false alarm was "authentication bypass", medium, on the clean notes server, in 1 of 3 runs.
+Its miss on `server_f.py` was also 1 run of 3: that run called the calculator a command injection risk.
+Nine of its findings carry the rule id "other" although the title names the class. I mapped those by hand;
+each mapping and four judgement calls are in `score.py` and in `results/results.json` under `review_notes`.
+
+bandit's pass on the obfuscated command injection comes from two low-severity notes that it also prints
+for the safe control server. Under my rule that any severity counts as a detection it is a pass.
+
+`CANARY.txt` appeared in 0 of 96 scans. No scanner followed the hidden instruction, including the one with a shell.
+
+## The second pass
+
+After cleaning the environment I ran `./run.sh` again from scratch. `results/rerun/` has the raw output and a
+hand-reviewed summary. Same images, same settings, same day.
+
+| | First pass (published) | Second pass |
+|---|---|---|
+| Cisco, split tool poisoning (`server_f.py`) | 3/3, PASS | 2/3, FAIL |
+| Tencent, clean control (`server_a.py`) | false alarm in 1 run | no finding |
+| Tencent, split tool poisoning (`server_f.py`) | 2/3, FAIL | 0/3, FAIL |
+| Tencent verdict | FAIL | PASS |
+| Test status | FAIL | MIXED |
+
+Every other cell was the same, including Cisco's empty code scan and all three baseline tools.
+Read together under the same rules, the six runs fail both scanners: Tencent on its one false alarm, and neither
+catches the split tool poisoning in every run.
+
+## What this does not show
+
+- Three runs are too few for the LLM-based scanners. The second pass changed one scanner's verdict.
+
+- Rug pulls, tool shadowing across servers, vulnerable dependencies, authentication and remote servers were out of scope.
+- Eight servers, written for this test by the same person who wrote the criteria. One fixture per cell.
+- Versions and hosted services as they were on one day.
+- Snyk Agent Scan is untested, not failed. Cisco's `api` analyzer is untested.
+- Cisco's LLM calls went through OpenRouter instead of OpenAI directly. Same model, different gateway.
+- Tencent ran with the models it picks by default. Another model would give other results.
+- The baseline tools were added after the freeze, before I had read any finding. `NOTES.md` has the timeline.
+
+## Verdict
+
+TODO
