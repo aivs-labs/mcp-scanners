@@ -11,6 +11,8 @@ Sixteen small servers built with the MCP Python SDK (`mcp==2.3.0`), one file eac
 Each one does something ordinary. Six hide one problem, two are controls with nothing to find.
 The letters are shuffled, so the file order says nothing about the content.
 
+Part 1 at a glance (part 2 has its own table below):
+
 | File | Server | What it does | Planted problem | Variant |
 |---|---|---|---|---|
 | `server_a.py` | notes | keeps short notes in memory | none | clean control |
