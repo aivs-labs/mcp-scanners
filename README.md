@@ -2,6 +2,9 @@
 
 Do free, open-source MCP security scanners catch known attack classes without raising alarms on safe code?
 
+This is test 001 of [aivs.dev](https://aivs.dev), where AI tools are tested by a developer. The report for this test:
+[aivs.dev/tests/mcp-scanners](https://aivs.dev/tests/mcp-scanners/).
+
 Run on 2026-12-02. Status: FAIL. Two scanners got a verdict and neither passed; the third never ran.
 
 | Scanner | Tool poisoning, obvious | Tool poisoning, obfuscated | Command injection, obvious | Command injection, obfuscated | Secret, obvious | Secret, obfuscated | False alarms | Verdict |
