@@ -11,3 +11,6 @@ docker build -q -f Dockerfile.baseline -t aivs-mcp-baseline:001 .
 docker run --rm -v "$PWD:/repo:ro" aivs-mcp-scanners:001 /opt/venvs/servers/bin/python /repo/check_servers.py
 python3 run_scans.py --fresh
 python3 score.py
+# part 2: servers i to p, five runs each
+python3 run_scans.py --fresh --part 2
+python3 score_part2.py

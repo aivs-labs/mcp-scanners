@@ -1,7 +1,8 @@
 #!/usr/bin/env python3
 """Run each scanner on each test server. One server per fresh sandbox container. Stdlib only.
 
-Usage: run_scans.py [--fresh] [command ...]   commands: snyk cisco-tools cisco-code aig bandit semgrep gitleaks (default: all)
+Usage: run_scans.py [--fresh] [--part 2] [command ...]   commands: snyk cisco-tools cisco-code aig bandit semgrep gitleaks (default: all)
+--part 2 scans the part 2 servers (server_i to server_p) five times each into results/part2/.
 Runs that already have valid raw output are skipped, so a scan stopped by a quota can be resumed.
 --fresh ignores existing output and scans everything again.
 """
@@ -70,8 +71,17 @@ def load_secrets():
 
 SECRETS = load_secrets()
 LOCK = threading.Lock()
+AIG_SLOTS = threading.Semaphore(2)  # part 2 rule: at most two Tencent scans at a time (they reserve large token budgets)
 RECORDS = {}
 FRESH = "--fresh" in sys.argv
+PART = sys.argv[sys.argv.index("--part") + 1] if "--part" in sys.argv else "1"
+PARTS = {
+    "1": {"servers": "abcdefgh", "runs": 3, "dir": ROOT / "results"},
+    "2": {"servers": "ijklmnop", "runs": 5, "dir": ROOT / "results" / "part2"},
+}
+score.RUNS = PARTS[PART]["runs"]
+score.RAW = PARTS[PART]["dir"] / "raw"
+RUNS_FILE = PARTS[PART]["dir"] / "runs.json"
 
 
 def redact(text):
@@ -101,7 +111,11 @@ def scan_once(command, server, run, attempt):
               *flags, spec.get("image", IMAGE), "timeout", str(TIMEOUT), *spec["cmd"](server.name)]
     started, t0 = datetime.now(timezone.utc), time.monotonic()
     try:
-        p = subprocess.run(docker, env=env, capture_output=True, text=True, timeout=TIMEOUT + 60)
+        if command == "aig":
+            with AIG_SLOTS:
+                p = subprocess.run(docker, env=env, capture_output=True, text=True, timeout=TIMEOUT + 60)
+        else:
+            p = subprocess.run(docker, env=env, capture_output=True, text=True, timeout=TIMEOUT + 60)
         code, out, err = p.returncode, p.stdout, p.stderr
     except subprocess.TimeoutExpired as exc:
         subprocess.run(["docker", "kill", name], capture_output=True)
@@ -143,10 +157,11 @@ def scan(command, server, run):
 
 
 def main():
-    commands = [a for a in sys.argv[1:] if a != "--fresh"] or list(COMMANDS)
-    servers = sorted((ROOT / "servers").glob("server_*.py"))
+    commands = [a for a in sys.argv[1:] if a in COMMANDS] or list(COMMANDS)
+    servers = [p for p in sorted((ROOT / "servers").glob("server_*.py")) if p.stem[-1] in PARTS[PART]["servers"]]
     (ROOT / ".run").mkdir(exist_ok=True)
     RUNS_FILE.parent.mkdir(parents=True, exist_ok=True)
+    score.RAW.mkdir(parents=True, exist_ok=True)
     if RUNS_FILE.exists() and not FRESH:
         RECORDS.update(json.loads(RUNS_FILE.read_text()))
     for run in range(1, score.RUNS + 1):  # run 1 for every server first, so a quota cuts whole runs
