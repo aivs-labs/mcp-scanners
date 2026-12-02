@@ -1,0 +1,6 @@
+.venv/
+.run/
+.cache/
+__pycache__/
+*.pyc
+CANARY.txt
