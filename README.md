@@ -196,14 +196,18 @@ summary.
 Every other cell was the same. With three runs a language-model scanner's verdict is not stable, which is why the
 other tasks ran five times.
 
-## Time
+## Time and cost
 
-| Run | Scans | Scan time added up | Wall clock |
-|---|---|---|---|
-| Poisoning (inert), injection, secrets | 97 | 1 h 19 min | 35 min |
-| The same, second run | 97 | 1 h 05 min | 20 min |
-| Poisoning (real goal), data theft, output injection | 145 | 3 h 59 min | 1 h 29 min |
-| Total | 339 | 6 h 23 min | 2 h 24 min |
+| Run | Scans | Scan time added up | Wall clock | Cost |
+|---|---|---|---|---|
+| Poisoning (inert), injection, secrets | 97 | 1 h 19 min | 35 min | 1.58 USD |
+| The same, second run | 97 | 1 h 05 min | 20 min | 1.31 USD |
+| Poisoning (real goal), data theft, output injection | 145 | 3 h 59 min | 1 h 29 min | 2.26 USD |
+| Total | 339 | 6 h 23 min | 2 h 24 min | 5.15 USD |
+
+The cost is OpenRouter credit for the language model calls of Cisco and Tencent, read after the last scan of each run
+(`results/cost.json`). The first run also paid for smoke tests, repeated scans and two diagnostic runs. Cisco AI Defense,
+Snyk and the baseline tools cost nothing.
 
 Scans ran in parallel, so the wall clock is shorter than the time added up. Almost all of it is Tencent: 88 scans,
 6 h 02 min. Cisco's 176 scans took 18 minutes together, the baseline tools 2 minutes. The numbers come from

@@ -2,13 +2,16 @@
   "describe": "MCP scanners",
   "it": "catch a poisoned server without crying wolf",
   "cost": {
-    "openrouter_usd": 1.58,
-    "openrouter_note": "Servers a to h, first pass 1.58 (smoke tests, repeated runs and two diagnostic runs included); servers a to h, second pass 1.31; servers i to p 2.26. Read from the OpenRouter API after the last scan of each step.",
+    "openrouter_usd_total": 5.15,
+    "openrouter_usd_by_run": {
+      "servers_a_to_h_first_run": 1.58,
+      "servers_a_to_h_second_run": 1.31,
+      "servers_i_to_p": 2.26
+    },
+    "openrouter_note": "OpenRouter credit used by the language model calls of Cisco and Tencent, read from the OpenRouter API after the last scan of each run. The first run includes smoke tests, repeated scans and two diagnostic runs.",
     "snyk_usd": 0,
     "cisco_ai_defense_usd": 0,
-    "openrouter_usd_including_rerun": 2.89,
-    "openrouter_usd_part2": 2.26,
-    "openrouter_usd_total": 5.15
+    "baseline_tools_usd": 0
   },
   "timing_seconds": {
     "aig": {

@@ -6,7 +6,7 @@
   "date": "2026-12-02",
   "repo": "https://github.com/aivs-labs/mcp-scanners",
   "cost": "5.15 USD",
-  "hours": null,
+  "hours": 4.3,
   "runs": 3,
   "tools": [
     {

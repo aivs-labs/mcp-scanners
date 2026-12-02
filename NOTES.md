@@ -266,8 +266,9 @@ servers started in both protocol modes, 96 scans valid, no retries. Hand-reviewe
 
 ## Cost and time
 
-- 2.89 USD in total, all of it OpenRouter usage for the model calls of Cisco and Tencent: 1.58 USD for the first pass
-  (with smoke tests, repeated runs and two diagnostic runs) and 1.31 USD for the second.
+- 5.15 USD in total, all of it OpenRouter usage for the model calls of Cisco and Tencent: 1.58 USD for the first pass
+  on the first eight servers (with smoke tests, repeated runs and two diagnostic runs), 1.31 USD for the second pass
+  and 2.26 USD for `server_i` to `server_p`.
 - Snyk 0, Cisco AI Defense 0, bandit, semgrep and gitleaks 0.
 - About 2.5 hours from the first line of the criteria to the final cleanup of the first eight servers, and about 1.8 hours for `server_i` to `server_p`: 4.3 hours in total.
 
