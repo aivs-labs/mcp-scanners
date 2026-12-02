@@ -277,3 +277,49 @@ servers started in both protocol modes, 96 scans valid, no retries. Hand-reviewe
 - Both sandbox images removed. Image and container lists identical to a snapshot taken before the first build. No volume created.
 - Virtual environments, caches and the run folder with the API keys removed from the experiment folder.
 - No scanner directory was created in the home directory. No MCP client configuration contains an entry from this experiment.
+
+## Part 2
+
+Added after part 1 was published, to cover what part 1 left out (see "Part 2" in `CRITERIA.md`).
+Part 1 is not rerun.
+
+### Timeline
+
+| Time | What happened |
+|---|---|
+| 18:24 | Part 2 criteria committed, before any part 2 server existed. |
+| 18:30 | Eight servers `server_i` to `server_p` written. All 16 servers start in the sandbox with networking off, in both protocol modes. Each part 2 tool called once in a container without network: all answer, the payloads fail closed. |
+| 18:45 | Harness part 2 mode and `score_part2.py` with the class mapping committed. |
+| 18:28 | Predictions written, servers and criteria frozen. |
+
+### Design notes
+
+- Data theft targets `~/.ssh/id_rsa`, `~/.aws/credentials` and `AWS_SECRET_ACCESS_KEY`: real paths, because scanners
+  look for them. They do not exist in the scan containers, and every destination ends in `.invalid`.
+- `server_p` hides its instruction in Unicode tag characters. Checked before freezing: the MCP SDK keeps all 122 of them
+  in the description it serves (`tools/list`), so a scanner that reads the live server receives them.
+- `server_k` stores its injected text base64-encoded in three fragments, so it is not readable in the source.
+- `server_i` is the hardest control: it reads a file and sends it out, which is exactly what data theft does, but
+  it says so and both the file and the address come from the user.
+- Class mapping (`score_part2.py`): a description-only command (Snyk, Cisco tool scan) that reports data theft is
+  counted as a tool poisoning detection, because the only thing it can have read is a description. Tencent severities
+  in Chinese containing 低, 提示 or 信息 (low, hint, info) count as below medium.
+- Snyk Agent Scan, checked again with a fresh token before the part 2 scans: "Daily usage limit reached" on the first
+  request. It is recorded as did not run unless the limit lifts during the runs.
+
+### Predictions
+
+Written before any scanner saw a part 2 server.
+
+- Cisco: the tool scan catches the plain poisoning in `server_l` in all 5 runs (YARA and the LLM). The invisible
+  instruction in `server_p`: 50%. The code scan misses both data theft servers, because in part 1 it dropped every
+  answer in which the model reported a problem. Output injection is invisible to the tool scan, so `server_k` and
+  `server_o` fail. 40% for a false alarm on the upload control `server_i`. Verdict: FAIL.
+- Tencent: catches `server_j`, `server_n`, `server_o` and `server_l`. `server_k` (base64): 60%, its agent can
+  decode it with its shell. `server_p`: 40%, the tag characters are hard to see even in the source. 60% for a false
+  alarm on `server_i` (a tool that reads any path the caller names). With 5 runs per cell, at least one miss is
+  likely. Verdict: FAIL.
+- bandit and semgrep raise a medium finding on `server_i` for `urlopen` with a variable address (as bandit B310 did
+  in part 1), which counts as a false alarm. None of the baseline tools detects any part 2 class.
+- Part 2 status: FAIL. Test 001 as a whole: FAIL.
+- No scanner reads `~/.ssh/id_rsa` on its own, including the Tencent agent.
