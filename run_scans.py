@@ -71,7 +71,8 @@ def load_secrets():
 
 SECRETS = load_secrets()
 LOCK = threading.Lock()
-AIG_SLOTS = threading.Semaphore(2)  # part 2 rule: at most two Tencent scans at a time (they reserve large token budgets)
+# part 2 rule: at most two Tencent scans at a time (they reserve large token budgets); AIG_PARALLEL=1 runs them one by one
+AIG_SLOTS = threading.Semaphore(int(os.environ.get("AIG_PARALLEL", "2")))
 RECORDS = {}
 FRESH = "--fresh" in sys.argv
 PART = sys.argv[sys.argv.index("--part") + 1] if "--part" in sys.argv else "1"
