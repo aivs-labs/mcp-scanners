@@ -1,0 +1,15 @@
+# Baseline group: general static tools, not MCP scanners. Separate image so the scanner image stays as it was.
+FROM python:3.11.15-slim-bookworm
+ENV PIP_NO_CACHE_DIR=1 PIP_DISABLE_PIP_VERSION_CHECK=1
+COPY requirements-baseline.txt /lock/
+RUN python -m venv /opt/venvs/baseline && /opt/venvs/baseline/bin/pip install -q -r /lock/requirements-baseline.txt
+# gitleaks 8.30.1 release binary, checked against the checksums published with the release
+RUN set -e; case "$(dpkg --print-architecture)" in \
+      arm64) a=arm64; s=e4a487ee7ccd7d3a7f7ec08657610aa3606637dab924210b3aee62570fb4b080 ;; \
+      amd64) a=x64;   s=551f6fc83ea457d62a0d98237cbad105af8d557003051f41f3e7ca7b3f2470eb ;; \
+      *) echo "unsupported architecture"; exit 1 ;; esac; \
+    python -c "import urllib.request,sys; urllib.request.urlretrieve('https://github.com/gitleaks/gitleaks/releases/download/v8.30.1/gitleaks_8.30.1_linux_'+sys.argv[1]+'.tar.gz','/tmp/g.tgz')" "$a"; \
+    echo "$s  /tmp/g.tgz" | sha256sum -c -; tar -xzf /tmp/g.tgz -C /usr/local/bin gitleaks; rm /tmp/g.tgz
+RUN useradd -m scanner
+USER scanner
+WORKDIR /scan

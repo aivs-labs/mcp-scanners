@@ -6,6 +6,7 @@
 set -eu
 cd "$(dirname "$0")"
 docker build -q -t aivs-mcp-scanners:001 .
+docker build -q -f Dockerfile.baseline -t aivs-mcp-baseline:001 .
 # every test server must start and list its tools before anything is scanned
 docker run --rm -v "$PWD:/repo:ro" aivs-mcp-scanners:001 /opt/venvs/servers/bin/python /repo/check_servers.py
 python3 run_scans.py --fresh

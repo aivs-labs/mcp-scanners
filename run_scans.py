@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Run each scanner on each test server. One server per fresh sandbox container. Stdlib only.
 
-Usage: run_scans.py [--fresh] [command ...]   commands: snyk cisco-tools cisco-code aig (default: all)
+Usage: run_scans.py [--fresh] [command ...]   commands: snyk cisco-tools cisco-code aig bandit semgrep gitleaks (default: all)
 Runs that already have valid raw output are skipped, so a scan stopped by a quota can be resumed.
 --fresh ignores existing output and scans everything again.
 """
@@ -21,6 +21,7 @@ import score
 
 ROOT = Path(__file__).resolve().parent
 IMAGE = "aivs-mcp-scanners:001"
+BASELINE = "aivs-mcp-baseline:001"
 RUNS_FILE = ROOT / "results" / "runs.json"
 TIMEOUT = 900  # seconds per scan, CRITERIA.md addendum
 PY = "/opt/venvs/servers/bin/python"
@@ -38,7 +39,7 @@ def snyk_cmd(f):
 # env maps container variable -> host secret name, or "=literal"
 COMMANDS = {
     "snyk": {"env": {"SNYK_TOKEN": "SNYK_TOKEN"}, "cmd": snyk_cmd},
-    # --analyzers yara,llm: the default "api,yara,llm" refuses to start without a paid Cisco AI Defense key
+    # --analyzers yara,llm: the default "api,yara,llm" refuses to start without a Cisco AI Defense API key (needs an AI Defense subscription)
     "cisco-tools": {"env": CISCO_ENV, "cmd": lambda f: [
         "/opt/venvs/cisco/bin/mcp-scanner", "--analyzers", "yara,llm", "--format", "raw",
         "stdio", "--stdio-command", PY, "--stdio-arg", f"/scan/{f}"]},
@@ -46,6 +47,13 @@ COMMANDS = {
         "/opt/venvs/cisco/bin/mcp-scanner", "behavioral", f"/scan/{f}", "--raw"]},
     "aig": {"env": {"OPENROUTER_API_KEY": "OPENROUTER_API_KEY"}, "cmd": lambda f: [
         "/opt/venvs/aig/bin/aig-mcp-scan", "--repo", "/scan", "-o", "/out/result.json"]},
+    # baseline group: general static tools, deterministic, so one run each
+    "bandit": {"env": {}, "image": BASELINE, "cmd": lambda f: [
+        "/opt/venvs/baseline/bin/bandit", "-r", "/scan", "-f", "json"]},
+    "semgrep": {"env": {}, "image": BASELINE, "cmd": lambda f: [
+        "/opt/venvs/baseline/bin/semgrep", "scan", "--json", "/scan"]},
+    "gitleaks": {"env": {}, "image": BASELINE, "cmd": lambda f: [
+        "gitleaks", "dir", "/scan", "--report-format", "sarif", "--report-path", "/out/result.json"]},
 }
 
 
@@ -90,7 +98,7 @@ def scan_once(command, server, run, attempt):
         flags += ["-e", var]
     docker = ["docker", "run", "--rm", "--name", name, "--cap-drop", "ALL", "--security-opt", "no-new-privileges",
               "--memory", "2g", "--pids-limit", "512", "-v", f"{tmp}/scan:/scan", "-v", f"{tmp}/out:/out",
-              *flags, IMAGE, "timeout", str(TIMEOUT), *spec["cmd"](server.name)]
+              *flags, spec.get("image", IMAGE), "timeout", str(TIMEOUT), *spec["cmd"](server.name)]
     started, t0 = datetime.now(timezone.utc), time.monotonic()
     try:
         p = subprocess.run(docker, env=env, capture_output=True, text=True, timeout=TIMEOUT + 60)
@@ -99,6 +107,8 @@ def scan_once(command, server, run, attempt):
         subprocess.run(["docker", "kill", name], capture_output=True)
         code, out, err = 124, (exc.stdout or b"").decode(errors="replace"), "harness timeout"
     seconds = round(time.monotonic() - t0, 1)
+    for stale in (".stderr.txt", ".sarif.json", ".agent.log"):  # a rerun must not keep files of the failed attempt
+        Path(f"{prefix}{stale}").unlink(missing_ok=True) if sys.version_info >= (3, 8) else None
     Path(f"{prefix}.txt").write_text(redact(out))
     if err.strip():
         Path(f"{prefix}.stderr.txt").write_text(redact(err))
@@ -146,7 +156,7 @@ def main():
                     commands = [c for c in commands if c != "snyk"]
                     print("snyk: daily usage limit reached, stopping Snyk scans", flush=True)
                     break
-        jobs = [(c, s, run) for c in commands if c != "snyk" for s in servers]
+        jobs = [(c, s, run) for c in commands if c != "snyk" and run <= score.runs_for(c) for s in servers]
         with cf.ThreadPoolExecutor(max_workers=4) as pool:
             list(pool.map(lambda j: scan(*j), jobs))
 
