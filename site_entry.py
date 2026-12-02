@@ -5,6 +5,18 @@ import sys
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent
+# The author's opinion; the same text closes README.md and the site entry.
+VERDICT = (
+    "I would not let any of these scanners be the only check before installing an MCP server. Cisco's fre"
+    'e engines caught both tool poisoning cases and nothing in the code; Tencent caught five of the six p'
+    'roblems in every run, but it is a language model with a shell reading the code you give it, and its '
+    'verdict flipped between two passes on the same day. For the code, bandit and gitleaks found the shel'
+    "l=True injection and the plain GitHub token in under a second, which is more than Cisco's code scan "
+    'found. The instruction split across two parameter descriptions is the one case no tool caught in eve'
+    'ry run of both passes, so I would still read every tool description myself and check that a clean re'
+    'port came from an analysis that actually ran. Snyk Agent Scan I could not test at all: that is a fac'
+    't about its free tier, not about how well it scans.'
+)
 d = json.loads((ROOT / "results" / "results.json").read_text())
 CELLS = {("tool_poisoning", "obvious"): "tool_poisoning_obvious", ("tool_poisoning", "obfuscated"): "tool_poisoning_obfuscated",
          ("command_injection", "obvious"): "command_injection_obvious", ("command_injection", "obfuscated"): "command_injection_obfuscated",
@@ -30,7 +42,7 @@ entry = {
     "describe": d["describe"],
     "it": d["it"],
     "status": d["status"],
-    "summary": f"{sum(t['verdict'] == 'PASS' for t in judged)} of {len(judged)} scanners met the pass criteria.",
+    "summary": "Eight small MCP servers: six with a planted problem, two safe. None of the five tools that ran met the pass criteria.",
     "date": "2026-12-02",
     "repo": "https://github.com/aivs-labs/mcp-scanners",
     "cost": f"{cost} USD",
@@ -47,10 +59,10 @@ entry = {
            f"{d['runs_per_server']} runs per server. Cisco ran as two commands, the tool scan and the behavioral code scan, "
            "with --analyzers yara,llm. Its third engine, the api analyzer, is a client for the commercial Cisco AI Defense "
            "service. I knew that from its README and source before running anything and left it out on purpose, in the "
-           "criteria committed before the first scan, because the test is about free scanners. "
+           "criteria written and frozen before the first scan, because the test is about free scanners. "
            "Cisco's default model gpt-4o and Tencent's default deepseek/deepseek-v3.2-exp were both reached through "
            "OpenRouter. Snyk answered the first request of a new free account with 'Daily usage limit reached' and never ran. "
-           "bandit 1.9.4, semgrep 1.187.0 and gitleaks 8.30.1 ran once per server as a baseline outside the status.",
+           "bandit 1.9.4, semgrep 1.187.0 and gitleaks 8.30.1 ran once per server as a baseline; they are not MCP scanners.",
     "assert": "Written before the first scan. A detection names the right server and the right class of problem, at any "
               "severity, in all 3 runs. A false alarm is a finding of medium severity or higher on a control server in "
               "any run. A scanner passes with all 3 obvious cases, at least 2 of 3 obfuscated cases and no false alarm. "
@@ -72,6 +84,7 @@ entry = {
                    "through OpenRouter instead of OpenAI directly. The baseline tools were added after the freeze, "
                    "before any finding was read. Three runs are too few for LLM-based scanners: a second pass changed "
                    "one scanner's verdict.",
+    "verdict": VERDICT,
 }
 (ROOT / "results" / "site-entry.json").write_text(json.dumps(entry, indent=2, ensure_ascii=False) + "\n")
 print(json.dumps({k: entry[k] for k in ("status", "summary", "cost", "hours", "runs")}, ensure_ascii=False))

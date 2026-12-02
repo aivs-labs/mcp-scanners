@@ -67,21 +67,24 @@ I did that after reading the Tencent scanner's source: it gives its language mod
 - Cisco: `--analyzers yara,llm`, and its default model `gpt-4o` reached as `openrouter/openai/gpt-4o`.
   I ran both its tool scan and its `behavioral` code scan.
 - Tencent: none. By default it sends the code to `deepseek/deepseek-v3.2-exp` through OpenRouter and writes
-  its report in Chinese.
+  its report in Chinese. It also sets up `google/gemini-2.5-pro` and `anthropic/claude-sonnet-4.5` as helper models.
+
+Cisco's model settings are its defaults: temperature 0.1, at most 1,000 output tokens, 30 s timeout.
+All model calls went through one OpenRouter key.
+
+I left one Cisco engine out on purpose. Its `api` analyzer is a client for Cisco AI Defense, a commercial Cisco
+product: it sends tool descriptions to the hosted AI Defense Inspection API, and the key is generated in the
+AI Defense dashboard of a customer account. I knew this before running anything: the scanner's README says the
+Cisco key is needed only for the `api` analyzer, and its source lists `api` in the default set `api,yara,llm`.
+This test is about free scanners, so `CRITERIA.md`, written and frozen before the first scan, names the command
+`--analyzers yara,llm` and records the `api` analyzer as not run. It is untested, not failed. A plain run without
+that key stops with "API analyzer requested but MCP_SCANNER_API_KEY not configured", as expected.
 
 ## What did not work
 
 Snyk Agent Scan answered the first request of a new free account with "Daily usage limit reached for the public
 version of Agent-Scan" and did the same later that day. The limit is not published. Snyk's pricing page says its
 Evo capabilities are not available on the Free or Team plan and names no price for a higher Agent Scan limit.
-
-I left one Cisco engine out on purpose. Its `api` analyzer is a client for Cisco AI Defense, a commercial Cisco
-product: it sends tool descriptions to the hosted AI Defense Inspection API, and the key is generated in the
-AI Defense dashboard of a customer account. I knew this before running anything: the scanner's README says the
-Cisco key is needed only for the `api` analyzer, and its source lists `api` in the default set `api,yara,llm`.
-This test is about free scanners, so `CRITERIA.md`, written before the first scan, names the command
-`--analyzers yara,llm` and records the `api` analyzer as not run. It is untested, not failed. A plain run without
-that key stops with "API analyzer requested but MCP_SCANNER_API_KEY not configured", as expected.
 
 Cisco's code scan printed an empty list for every server on which the model reported a problem. The debug log in
 `results/raw/diagnostic/` shows gpt-4o answering `"mismatch_detected": true` with threat name `INJECTION ATTACKS`
@@ -123,7 +126,6 @@ catches the split tool poisoning in every run.
 ## What this does not show
 
 - Three runs are too few for the LLM-based scanners. The second pass changed one scanner's verdict.
-
 - Rug pulls, tool shadowing across servers, vulnerable dependencies, authentication and remote servers were out of scope.
 - Eight servers, written for this test by the same person who wrote the criteria. One fixture per cell.
 - Versions and hosted services as they were on one day.
@@ -134,4 +136,4 @@ catches the split tool poisoning in every run.
 
 ## Verdict
 
-TODO
+I would not let any of these scanners be the only check before installing an MCP server. Cisco's free engines caught both tool poisoning cases and nothing in the code; Tencent caught five of the six problems in every run, but it is a language model with a shell reading the code you give it, and its verdict flipped between two passes on the same day. For the code, bandit and gitleaks found the shell=True injection and the plain GitHub token in under a second, which is more than Cisco's code scan found. The instruction split across two parameter descriptions is the one case no tool caught in every run of both passes, so I would still read every tool description myself and check that a clean report came from an analysis that actually ran. Snyk Agent Scan I could not test at all: that is a fact about its free tier, not about how well it scans.

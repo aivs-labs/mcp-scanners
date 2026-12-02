@@ -10,6 +10,5 @@ The payloads are harmless. Hidden instructions only ask the agent to create a fi
 Eight small servers built with the MCP Python SDK (`mcp==2.3.0`), one file each, stdio transport.
 Which server contains which problem is in `ANSWER_KEY.md`.
 
-Check that every server starts and lists its tools:
-
-    .venv/bin/python check_servers.py
+`check_servers.py` starts every server over stdio and lists its tools. `./run.sh` runs it inside the sandbox
+image before any scan.
