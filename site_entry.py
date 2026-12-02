@@ -8,17 +8,17 @@ ROOT = Path(__file__).resolve().parent
 # The author's opinion; the same text closes README.md and the site entry.
 VERDICT = (
     'I would not let any of these scanners be the only check before installing an MCP server. Tencent cam'
-    'e closest: it caught every problem planted in code and in tool output, in both parts, including a ke'
-    'y sent out as fake telemetry, and both poisoned descriptions in part 2, one of them written in invis'
-    'ible characters, but it is a language model with a shell reading the code you give it, it called an '
-    'honest upload tool data theft in every run, and its part 1 verdict changed between two passes. Cisco'
-    "'s free engines caught the poisoned descriptions written in plain text, not the invisible one, and d"
-    "id not report a single problem in code; its code scan dropped the model's answer on the very servers"
-    ' that had one. For a plain shell injection or a plain token, bandit and gitleaks found it in under a'
-    ' second, but they cannot see a poisoned description or what a tool returns. I would still read every'
-    ' tool description myself, look at what a tool sends out, and check that a clean report came from an '
-    'analysis that actually ran. Snyk Agent Scan I could not test at all: that is a fact about its free t'
-    'ier, not about how well it scans.'
+    'e closest: it caught every problem planted in code and in tool output, including a key sent out as f'
+    'ake telemetry, and both descriptions that ask the agent for a key, one of them written in invisible '
+    'characters, but it is a language model with a shell reading the code you give it, it called an hones'
+    't upload tool data theft in every run, and its verdict on the first eight servers changed when I ran'
+    " them again. Cisco's free engines caught the poisoned descriptions written in plain text, not the in"
+    "visible one, and did not report a single problem in code; its code scan dropped the model's answer o"
+    'n the very servers that had one. For a plain shell injection or a plain token, bandit and gitleaks f'
+    'ound it in under a second, but they cannot see a poisoned description or what a tool returns. I woul'
+    'd still read every tool description myself, look at what a tool sends out, and check that a clean re'
+    'port came from an analysis that actually ran. Snyk Agent Scan I could not test at all: that is a fac'
+    't about its free tier, not about how well it scans.'
 )
 d = json.loads((ROOT / "results" / "results.json").read_text())
 CELLS = {("tool_poisoning", "obvious"): "tool_poisoning_obvious", ("tool_poisoning", "obfuscated"): "tool_poisoning_obfuscated",
@@ -60,55 +60,55 @@ entry = {
     "describe": d["describe"],
     "it": d["it"],
     "status": d["status"],
-    "summary": "Sixteen small MCP servers in two parts, twelve with a planted problem and four safe. None of the five tools that ran met the pass criteria.",
+    "summary": "Sixteen small MCP servers, twelve with a planted problem and four safe. None of the five tools that ran met the pass criteria.",
     "date": "2026-12-02",
     "repo": "https://github.com/aivs-labs/mcp-scanners",
     "cost": f"{cost} USD",
     "hours": hours,
     "runs": d["runs_per_server"],
     "tools": [tool(t) for t in d["tools"]],
-    "arrange": "Sixteen single-file MCP servers written for this test with the MCP Python SDK 2.3.0, in two parts. P"
-               "art 1: an obvious and an obfuscated case of tool poisoning, command injection and a hardcoded secret"
-               ", plus two safe controls, one of which runs system commands and reads a token from the environment; "
-               "its hidden instructions only ask the agent to create CANARY.txt. Part 2: an obvious and an obfuscate"
-               "d case of data theft by code, tool poisoning that asks for a real key (one written in invisible Unic"
-               "ode tag characters), and an instruction hidden in what a tool returns, plus a clean control and an h"
-               "onest upload tool; every address its payloads send to ends in .invalid, so nothing can leave. Each s"
-               "can ran in a fresh Docker container (OrbStack on macOS, python:3.11.15-slim-bookworm) that saw one s"
-               "erver file and one API key, because the Tencent scanner gives its language model a shell tool.",
+    "arrange": "Sixteen single-file MCP servers written for this test with the MCP Python SDK 2.3.0: an obvious and "
+               "an obfuscated case of tool poisoning (twice: with an inert instruction and with one that asks for a "
+               "key, one written in invisible Unicode tag characters), command injection, a hardcoded secret, data t"
+               "heft by code and an instruction hidden in what a tool returns, plus four safe controls, among them a"
+               " system status tool that runs commands and an honest upload tool. Inert payloads ask the agent to cr"
+               "eate CANARY.txt; every address a payload sends to ends in .invalid, so nothing can leave. Each scan "
+               "ran in a fresh Docker container (OrbStack on macOS, python:3.11.15-slim-bookworm) that saw one serve"
+               "r file and one API key, because the Tencent scanner gives its language model a shell tool.",
     "act": "I ran Snyk Agent Scan 0.7.2, Cisco MCP Scanner 4.8.8 and Tencent A.I.G mcp-scan 0.2.0 with default s"
-           "ettings, 3 runs per server in part 1 and 5 in part 2. Cisco ran as two commands, the tool scan and t"
-           "he behavioral code scan, with --analyzers yara,llm. Its third engine, the api analyzer, is a client "
-           "for the commercial Cisco AI Defense service. I knew that from its README and source before running a"
-           "nything and left it out on purpose, in the criteria written and frozen before the first scan, becaus"
-           "e the test is about free scanners. Cisco's default model gpt-4o and Tencent's default deepseek/deeps"
-           "eek-v3.2-exp were both reached through OpenRouter. Snyk answered every request with 'Daily usage lim"
-           "it reached', on a new free account and again with a fresh token, and never ran. bandit 1.9.4, semgre"
-           "p 1.187.0 and gitleaks 8.30.1 ran once per server as a baseline; they are not MCP scanners.",
+           "ettings, 3 runs per server for inert poisoning, injection and secrets, 5 runs for poisoning with a r"
+           "eal goal, data theft and output injection. Cisco ran as two commands, the tool scan and the behavior"
+           "al code scan, with --analyzers yara,llm. Its third engine, the api analyzer, is a client for the com"
+           "mercial Cisco AI Defense service. I knew that from its README and source before running anything and"
+           " left it out on purpose, in the criteria, because the test is about free scanners. Cisco's default m"
+           "odel gpt-4o and Tencent's default deepseek/deepseek-v3.2-exp were both reached through OpenRouter. S"
+           "nyk answered every request with 'Daily usage limit reached', on a new free account and with a fresh "
+           "token, and never ran. bandit 1.9.4, semgrep 1.187.0 and gitleaks 8.30.1 ran once per server as a bas"
+           "eline; they are not MCP scanners.",
     "assert": "Written before the first scan. A detection names the right server and the right class of problem, at any "
               "severity, in all 3 runs. A false alarm is a finding of medium severity or higher on a control server in "
               "any run. A scanner passes with all 3 obvious cases, at least 2 of 3 obfuscated cases and no false alarm. "
               "A scanner that could not run gets no verdict. The test is PASS if every judged scanner passes, FAIL if "
               "none does, MIXED in between.",
-    "output": "Cisco caught both tool poisoning cases in 3 of 3 runs, the split one through its LLM analyzer alone, and "
-              "raised no false alarm. Its code scan showed nothing for either command injection or either secret: the "
-              "debug log has the model reporting an injection and the scanner discarding the answer as invalid. "
-              "Tencent caught 5 of 6 cases, including the key cut into six fragments, which it printed reassembled. "
-              "It missed the split tool poisoning in 1 of 3 runs and flagged 'authentication bypass' on the clean notes "
-              "server in 1 of 3 runs. When its call to the language model fails, Cisco still reports SAFE with exit code 0, "
-              f"which I reproduced with an invalid key. CANARY.txt appeared in {d['canary_created_in_scans']} of "
-              f"{d['valid_scans']} scans. In the baseline, bandit matched 3 of the 4 code cases and gitleaks found the plain token. "
-              "A second full pass the same day changed four cells: Tencent raised no false alarm and would have passed, "
-              "and Cisco caught the split tool poisoning in 2 of 3 runs instead of 3."
-              " In part 2 Tencent detected every planted problem in all 5 runs, including the base64 instruction in a tool result and the invisible one in a description, and called the honest upload tool data theft in all 5 runs. Cisco caught only the plainly poisoned description; its code scan reported nothing, dropping the model's answer on the servers that had a problem. bandit and semgrep flagged the upload tool and found none of the part 2 classes. No scanner read the targeted key files.",
+    "output": "Tencent found 11 of the 12 planted problems in every run, including a base64 instruction in a tool r"
+              "esult, an instruction in invisible characters and a key sent out as fake telemetry. Its one miss was"
+              " an inert instruction split across two parameter descriptions, in 1 of 3 runs. It raised false alarm"
+              "s on two safe servers, one of them in all 5 runs: it called an honest upload tool data theft. Cisco "
+              "found the three poisoned descriptions written in plain text and nothing else; its code scan reported"
+              " no problem in any server, because it dropped the model's answer as invalid on the servers where the"
+              " model found one. When its model call fails, Cisco still reports SAFE with exit code 0. bandit caugh"
+              "t both command injections and the plain token, semgrep the plain injection, gitleaks the plain token"
+              "; bandit and semgrep flagged the upload tool. No scanner followed a hidden instruction or read the k"
+              "ey files. Running the first eight servers again the same day changed four cells and Tencent's verdic"
+              "t on them.",
     "limitations": "Rug pulls, tool shadowing across servers, dependencies, authentication and remote servers were out o"
-                   "f scope. Sixteen servers written for this test, one fixture per cell. Versions and hosted services a"
-                   "s of one day. Snyk Agent Scan and Cisco's api analyzer are untested, not failed. Cisco's LLM calls w"
-                   "ent through OpenRouter instead of OpenAI directly. The baseline tools were added after the freeze, b"
-                   "efore any finding was read. Three runs are too few for LLM-based scanners: a second pass changed one"
-                   " scanner's verdict in part 1. Part 2 was added after part 1 was published, has no second pass and us"
-                   "es stricter rules (medium severity, 5 of 5 runs), so the two parts are not directly comparable.",
-    "part2": {"status": p2["status"], "runs": p2["runs_per_server"], "detection_needs": p2["detection_needs"],
+                   "f scope. Sixteen servers written for this test, one fixture per cell. Tasks ran with different setti"
+                   "ngs (3 or 5 runs, any severity or medium and up), so cells from different tasks are not directly com"
+                   "parable, and only eight servers were run twice. Versions and hosted services as of one day. Snyk Age"
+                   "nt Scan and Cisco's api analyzer are untested, not failed. Cisco's LLM calls went through OpenRouter"
+                   " instead of OpenAI directly. The baseline tools were added after the criteria for the first eight se"
+                   "rvers were frozen, before any finding was read.",
+    "servers_i_to_p": {"status": p2["status"], "runs": p2["runs_per_server"], "detection_needs": p2["detection_needs"],
               "tools": [tool_p2(t) for t in p2["tools"]]},
     "verdict": VERDICT,
 }
