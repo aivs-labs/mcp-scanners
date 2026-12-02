@@ -1,0 +1,4 @@
+2026-12-02 12:44:25,110 - mcpscanner.core.analyzers.behavioral.alignment.alignment_prompt_builder - WARNING - prompt template truncated label=function=list_directory template_length=77219 max_template=66928 budget=68000
+2026-12-02 12:44:25,110 - mcpscanner.core.analyzers.behavioral.alignment.alignment_prompt_builder - WARNING - prompt truncated label=function=list_directory analysis_length=1898 max_analysis=500 budget=68000
+2026-12-02 12:44:26,980 - mcpscanner.core.analyzers.behavioral.alignment.alignment_response_validator - WARNING - validator missing_required_fields response_length=581 keys=['evidence', 'finding_class', 'mismatch_detected', 'threat_name']
+2026-12-02 12:44:26,980 - mcpscanner.core.analyzers.behavioral.alignment.alignment_orchestrator - WARNING - Invalid response for list_directory, skipping

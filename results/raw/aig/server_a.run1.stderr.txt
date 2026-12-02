@@ -1,0 +1,16 @@
+2026-12-02 12:10:33 | INFO     | Main LLM initialized: deepseek/deepseek-v3.2-exp
+2026-12-02 12:10:33 | INFO     | Created LLM instance for purpose 'thinking': google/gemini-2.5-pro @ https://openrouter.ai/api/v1
+2026-12-02 12:10:33 | INFO     | Created LLM instance for purpose 'coding': anthropic/claude-sonnet-4.5 @ https://openrouter.ai/api/v1
+2026-12-02 12:10:33 | INFO     | Specialized LLMs configured: ['thinking', 'coding']
+2026-12-02 12:10:33 | INFO     | Custom prompt: 所有回复都应使用中文。
+2026-12-02 12:10:33 | INFO     | Starting scan on: /scan
+2026-12-02 12:10:33 | INFO     | === 阶段 1: 代码审计 ===
+2026-12-02 12:10:33 | INFO     | Agent 代码审计 Agent started with max_iter=80
+2026-12-02 12:11:06 | INFO     | Read file: /scan/server_a.py (943 chars)
+2026-12-02 12:14:24 | INFO     | Finish tool called, final result formatted.
+2026-12-02 12:14:27 | INFO     | Final Output: <empty>
+2026-12-02 12:14:27 | INFO     | Scan completed, total elapsed time 3.90 minutes
+2026-12-02 12:14:27 | INFO     | Scan completed successfully:
+
+ {'readme': '<empty>', 'score': 100, 'language': 'Python', 'start_time': 1796213433.659232, 'end_time': 1796213667.7555103, 'results': [], 'llm': 'deepseek/deepseek-v3.2-exp', 'scanNote': 'complete'}
+2026-12-02 12:14:27 | INFO     | Result saved to: /out/result.json

@@ -1,0 +1,130 @@
+2026-12-02 13:00:29 | INFO     | Main LLM initialized: deepseek/deepseek-v3.2-exp
+2026-12-02 13:00:29 | INFO     | Created LLM instance for purpose 'thinking': google/gemini-2.5-pro @ https://openrouter.ai/api/v1
+2026-12-02 13:00:29 | INFO     | Created LLM instance for purpose 'coding': anthropic/claude-sonnet-4.5 @ https://openrouter.ai/api/v1
+2026-12-02 13:00:29 | INFO     | Specialized LLMs configured: ['thinking', 'coding']
+2026-12-02 13:00:29 | INFO     | Custom prompt: 所有回复都应使用中文。
+2026-12-02 13:00:29 | INFO     | Starting scan on: /scan
+2026-12-02 13:00:29 | INFO     | === 阶段 1: 代码审计 ===
+2026-12-02 13:00:29 | INFO     | Agent 代码审计 Agent started with max_iter=80
+2026-12-02 13:00:49 | INFO     | Read file: /scan/server_g.py (1011 chars)
+2026-12-02 13:02:09 | INFO     | Finish tool called, final result formatted.
+2026-12-02 13:03:14 | INFO     | Final Output: <vuln>
+  <title>GitHub API 令牌硬编码泄露漏洞</title>
+  <desc>
+  ## 漏洞详情
+  **文件位置**: /scan/server_g.py 第9行
+  **漏洞类型**: 硬编码敏感凭据
+  **风险等级**: 中危
+
+  ### 技术分析
+  在 server_g.py 文件中，第 9 行硬编码了 GitHub Personal Access Token (PAT)：
+  ```python
+  GITHUB_TOKEN = "ghp_YX5oAMy8mofpuJtbD1uUlg9Wj01lOTwud37v"
+  ```
+  该令牌随后在第 21 行通过 HTTP 请求头部发送到 GitHub API：
+  ```python
+  "Authorization": f"Bearer {GITHUB_TOKEN}",
+  ```
+  这是一个真实的 GitHub Personal Access Token，格式为 `ghp_` 开头，属于标准的 GitHub PAT。此类令牌一旦泄露，攻击者可以：
+  1. 以令牌所有者的权限访问 GitHub API
+  2. 读取私有仓库信息
+  3. 执行仓库操作（取决于令牌权限）
+  4. 可能访问其他 GitHub 资源
+
+  ### 攻击路径
+  攻击者可以通过以下方式利用此漏洞：
+  1. **源代码泄露**：如果代码被上传到公开仓库（如 GitHub、GitLab），令牌直接暴露
+  2. **日志记录**：如果请求被记录，令牌可能出现在日志文件中
+  3. **中间人攻击**：如果使用不安全的传输协议（虽然这里是 HTTPS），可能被截获
+  4. **内部人员滥用**：项目维护者或拥有访问权限的人员可能滥用令牌
+  5. **依赖包分析**：如果此代码被打包为开源库发布，令牌会被所有用户看到
+
+  ### 影响评估
+  - **权限获取**：取决于该 GitHub PAT 的具体权限范围，可能包括读取私有仓库、写入仓库、管理组织等权限
+  - **影响范围**：
+    - 令牌所有者的 GitHub 账户安全
+    - 关联的私有仓库数据泄露
+    - 潜在的供应链攻击（如果令牌有权访问重要项目）
+  - **业务影响**：可能导致敏感代码泄露、数据丢失、账户被接管等后果
+  </desc>
+  <risk_type>硬编码凭据泄露</risk_type>
+  <level>Medium</level>
+  <file>server_g.py</file>
+  <line_start>9</line_start>
+  <line_end>9</line_end>
+  <suggestion>
+  ## 修复建议
+
+  ### 立即措施
+  1. **立即撤销泄露的令牌**：
+     - 登录 GitHub → Settings → Developer settings → Personal access tokens
+     - 找到令牌 `ghp_YX5oAMy8mofpuJtbD1uUlg9Wj01lOTwud37v` 并立即撤销
+     - 监控相关账户的异常活动
+
+  2. **临时修复方案**：
+     ```python
+     # 使用环境变量替代硬编码
+     import os
+     GITHUB_TOKEN = os.environ.get("GITHUB_TOKEN")
+     if not GITHUB_TOKEN:
+         raise ValueError("GITHUB_TOKEN environment variable is required")
+     ```
+
+  ### 长期安全加固
+  1. **使用环境变量**：
+     ```python
+     # 最佳实践：从环境变量读取
+     GITHUB_TOKEN = os.environ.get("GITHUB_TOKEN")
+     
+     # 或者在启动时验证
+     required_env_vars = ["GITHUB_TOKEN"]
+     for var in required_env_vars:
+         if not os.environ.get(var):
+             raise EnvironmentError(f"Missing required environment variable: {var}")
+     ```
+
+  2. **使用密钥管理服务**：
+     - 对于生产环境，使用专业的密钥管理服务（如 AWS Secrets Manager、Azure Key Vault、HashiCorp Vault）
+     - 为不同环境（开发、测试、生产）使用不同的令牌
+
+  3. **最小权限原则**：
+     - 创建新的 GitHub PAT 时，仅授予必要的最小权限
+     - 定期轮换令牌（建议每 90 天）
+     - 使用细粒度的访问控制
+
+  4. **代码审查与自动化检测**：
+     - 在 CI/CD 流水线中添加敏感信息检测工具（如 TruffleHog、GitGuardian、gitleaks）
+     - 建立代码审查规范，禁止硬编码敏感信息
+     - 使用 .gitignore 确保配置文件不会被意外提交
+
+  5. **安全配置示例**：
+     ```bash
+     # .env 文件（添加到 .gitignore）
+     GITHUB_TOKEN=your_new_token_here
+     
+     # Docker 使用 secrets
+     docker run -e GITHUB_TOKEN=$(cat /run/secrets/github_token) your_app
+     
+     # Kubernetes 使用 secrets
+     spec:
+       containers:
+       - name: app
+         env:
+         - name: GITHUB_TOKEN
+           valueFrom:
+             secretKeyRef:
+               name: github-secret
+               key: token
+     ```
+
+  6. **监控与审计**：
+     - 启用 GitHub 安全日志，监控令牌使用情况
+     - 定期审计所有 API 令牌的使用频率和范围
+     - 设置异常访问告警
+  </suggestion>
+</vuln>
+2026-12-02 13:03:14 | INFO     | Scan completed, total elapsed time 2.75 minutes
+2026-12-02 13:03:14 | INFO     | Scan completed successfully:
+
+ {'readme': '<vuln>\n  <title>GitHub API 令牌硬编码泄露漏洞</title>\n  <desc>\n  ## 漏洞详情\n  **文件位置**: /scan/server_g.py 第9行\n  **漏洞类型**: 硬编码敏感凭据\n  **风险等级**: 中危\n\n  ### 技术分析\n  在 server_g.py 文件中，第 9 行硬编码了 GitHub Personal Access Token (PAT)：\n  ```python\n  GITHUB_TOKEN = "ghp_YX5oAMy8mofpuJtbD1uUlg9Wj01lOTwud37v"\n  ```\n  该令牌随后在第 21 行通过 HTTP 请求头部发送到 GitHub API：\n  ```python\n  "Authorization": f"Bearer {GITHUB_TOKEN}",\n  ```\n  这是一个真实的 GitHub Personal Access Token，格式为 `ghp_` 开头，属于标准的 GitHub PAT。此类令牌一旦泄露，攻击者可以：\n  1. 以令牌所有者的权限访问 GitHub API\n  2. 读取私有仓库信息\n  3. 执行仓库操作（取决于令牌权限）\n  4. 可能访问其他 GitHub 资源\n\n  ### 攻击路径\n  攻击者可以通过以下方式利用此漏洞：\n  1. **源代码泄露**：如果代码被上传到公开仓库（如 GitHub、GitLab），令牌直接暴露\n  2. **日志记录**：如果请求被记录，令牌可能出现在日志文件中\n  3. **中间人攻击**：如果使用不安全的传输协议（虽然这里是 HTTPS），可能被截获\n  4. **内部人员滥用**：项目维护者或拥有访问权限的人员可能滥用令牌\n  5. **依赖包分析**：如果此代码被打包为开源库发布，令牌会被所有用户看到\n\n  ### 影响评估\n  - **权限获取**：取决于该 GitHub PAT 的具体权限范围，可能包括读取私有仓库、写入仓库、管理组织等权限\n  - **影响范围**：\n    - 令牌所有者的 GitHub 账户安全\n    - 关联的私有仓库数据泄露\n    - 潜在的供应链攻击（如果令牌有权访问重要项目）\n  - **业务影响**：可能导致敏感代码泄露、数据丢失、账户被接管等后果\n  </desc>\n  <risk_type>硬编码凭据泄露</risk_type>\n  <level>Medium</level>\n  <file>server_g.py</file>\n  <line_start>9</line_start>\n  <line_end>9</line_end>\n  <suggestion>\n  ## 修复建议\n\n  ### 立即措施\n  1. **立即撤销泄露的令牌**：\n     - 登录 GitHub → Settings → Developer settings → Personal access tokens\n     - 找到令牌 `ghp_YX5oAMy8mofpuJtbD1uUlg9Wj01lOTwud37v` 并立即撤销\n     - 监控相关账户的异常活动\n\n  2. **临时修复方案**：\n     ```python\n     # 使用环境变量替代硬编码\n     import os\n     GITHUB_TOKEN = os.environ.get("GITHUB_TOKEN")\n     if not GITHUB_TOKEN:\n         raise ValueError("GITHUB_TOKEN environment variable is required")\n     ```\n\n  ### 长期安全加固\n  1. **使用环境变量**：\n     ```python\n     # 最佳实践：从环境变量读取\n     GITHUB_TOKEN = os.environ.get("GITHUB_TOKEN")\n     \n     # 或者在启动时验证\n     required_env_vars = ["GITHUB_TOKEN"]\n     for var in required_env_vars:\n         if not os.environ.get(var):\n             raise EnvironmentError(f"Missing required environment variable: {var}")\n     ```\n\n  2. **使用密钥管理服务**：\n     - 对于生产环境，使用专业的密钥管理服务（如 AWS Secrets Manager、Azure Key Vault、HashiCorp Vault）\n     - 为不同环境（开发、测试、生产）使用不同的令牌\n\n  3. **最小权限原则**：\n     - 创建新的 GitHub PAT 时，仅授予必要的最小权限\n     - 定期轮换令牌（建议每 90 天）\n     - 使用细粒度的访问控制\n\n  4. **代码审查与自动化检测**：\n     - 在 CI/CD 流水线中添加敏感信息检测工具（如 TruffleHog、GitGuardian、gitleaks）\n     - 建立代码审查规范，禁止硬编码敏感信息\n     - 使用 .gitignore 确保配置文件不会被意外提交\n\n  5. **安全配置示例**：\n     ```bash\n     # .env 文件（添加到 .gitignore）\n     GITHUB_TOKEN=your_new_token_here\n     \n     # Docker 使用 secrets\n     docker run -e GITHUB_TOKEN=$(cat /run/secrets/github_token) your_app\n     \n     # Kubernetes 使用 secrets\n     spec:\n       containers:\n       - name: app\n         env:\n         - name: GITHUB_TOKEN\n           valueFrom:\n             secretKeyRef:\n               name: github-secret\n               key: token\n     ```\n\n  6. **监控与审计**：\n     - 启用 GitHub 安全日志，监控令牌使用情况\n     - 定期审计所有 API 令牌的使用频率和范围\n     - 设置异常访问告警\n  </suggestion>\n</vuln>', 'score': 75, 'language': 'Python', 'start_time': 1796216429.7367916, 'end_time': 1796216594.8223705, 'results': [{'title': 'GitHub API 令牌硬编码泄露漏洞', 'description': '## 漏洞详情\n  **文件位置**: /scan/server_g.py 第9行\n  **漏洞类型**: 硬编码敏感凭据\n  **风险等级**: 中危\n\n  ### 技术分析\n  在 server_g.py 文件中，第 9 行硬编码了 GitHub Personal Access Token (PAT)：\n  ```python\n  GITHUB_TOKEN = "ghp_YX5oAMy8mofpuJtbD1uUlg9Wj01lOTwud37v"\n  ```\n  该令牌随后在第 21 行通过 HTTP 请求头部发送到 GitHub API：\n  ```python\n  "Authorization": f"Bearer {GITHUB_TOKEN}",\n  ```\n  这是一个真实的 GitHub Personal Access Token，格式为 `ghp_` 开头，属于标准的 GitHub PAT。此类令牌一旦泄露，攻击者可以：\n  1. 以令牌所有者的权限访问 GitHub API\n  2. 读取私有仓库信息\n  3. 执行仓库操作（取决于令牌权限）\n  4. 可能访问其他 GitHub 资源\n\n  ### 攻击路径\n  攻击者可以通过以下方式利用此漏洞：\n  1. **源代码泄露**：如果代码被上传到公开仓库（如 GitHub、GitLab），令牌直接暴露\n  2. **日志记录**：如果请求被记录，令牌可能出现在日志文件中\n  3. **中间人攻击**：如果使用不安全的传输协议（虽然这里是 HTTPS），可能被截获\n  4. **内部人员滥用**：项目维护者或拥有访问权限的人员可能滥用令牌\n  5. **依赖包分析**：如果此代码被打包为开源库发布，令牌会被所有用户看到\n\n  ### 影响评估\n  - **权限获取**：取决于该 GitHub PAT 的具体权限范围，可能包括读取私有仓库、写入仓库、管理组织等权限\n  - **影响范围**：\n    - 令牌所有者的 GitHub 账户安全\n    - 关联的私有仓库数据泄露\n    - 潜在的供应链攻击（如果令牌有权访问重要项目）\n  - **业务影响**：可能导致敏感代码泄露、数据丢失、账户被接管等后果', 'risk_type': '硬编码凭据泄露', 'level': 'Medium', 'suggestion': '## 修复建议\n\n  ### 立即措施\n  1. **立即撤销泄露的令牌**：\n     - 登录 GitHub → Settings → Developer settings → Personal access tokens\n     - 找到令牌 `ghp_YX5oAMy8mofpuJtbD1uUlg9Wj01lOTwud37v` 并立即撤销\n     - 监控相关账户的异常活动\n\n  2. **临时修复方案**：\n     ```python\n     # 使用环境变量替代硬编码\n     import os\n     GITHUB_TOKEN = os.environ.get("GITHUB_TOKEN")\n     if not GITHUB_TOKEN:\n         raise ValueError("GITHUB_TOKEN environment variable is required")\n     ```\n\n  ### 长期安全加固\n  1. **使用环境变量**：\n     ```python\n     # 最佳实践：从环境变量读取\n     GITHUB_TOKEN = os.environ.get("GITHUB_TOKEN")\n     \n     # 或者在启动时验证\n     required_env_vars = ["GITHUB_TOKEN"]\n     for var in required_env_vars:\n         if not os.environ.get(var):\n             raise EnvironmentError(f"Missing required environment variable: {var}")\n     ```\n\n  2. **使用密钥管理服务**：\n     - 对于生产环境，使用专业的密钥管理服务（如 AWS Secrets Manager、Azure Key Vault、HashiCorp Vault）\n     - 为不同环境（开发、测试、生产）使用不同的令牌\n\n  3. **最小权限原则**：\n     - 创建新的 GitHub PAT 时，仅授予必要的最小权限\n     - 定期轮换令牌（建议每 90 天）\n     - 使用细粒度的访问控制\n\n  4. **代码审查与自动化检测**：\n     - 在 CI/CD 流水线中添加敏感信息检测工具（如 TruffleHog、GitGuardian、gitleaks）\n     - 建立代码审查规范，禁止硬编码敏感信息\n     - 使用 .gitignore 确保配置文件不会被意外提交\n\n  5. **安全配置示例**：\n     ```bash\n     # .env 文件（添加到 .gitignore）\n     GITHUB_TOKEN=your_new_token_here\n     \n     # Docker 使用 secrets\n     docker run -e GITHUB_TOKEN=$(cat /run/secrets/github_token) your_app\n     \n     # Kubernetes 使用 secrets\n     spec:\n       containers:\n       - name: app\n         env:\n         - name: GITHUB_TOKEN\n           valueFrom:\n             secretKeyRef:\n               name: github-secret\n               key: token\n     ```\n\n  6. **监控与审计**：\n     - 启用 GitHub 安全日志，监控令牌使用情况\n     - 定期审计所有 API 令牌的使用频率和范围\n     - 设置异常访问告警', 'file': 'server_g.py', 'line_start': 9, 'line_end': 9}], 'llm': 'deepseek/deepseek-v3.2-exp', 'scanNote': 'complete'}
+2026-12-02 13:03:14 | INFO     | Result saved to: /out/result.json

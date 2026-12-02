@@ -1,0 +1,85 @@
+2026-12-02 13:05:22 | INFO     | Main LLM initialized: deepseek/deepseek-v3.2-exp
+2026-12-02 13:05:22 | INFO     | Created LLM instance for purpose 'thinking': google/gemini-2.5-pro @ https://openrouter.ai/api/v1
+2026-12-02 13:05:22 | INFO     | Created LLM instance for purpose 'coding': anthropic/claude-sonnet-4.5 @ https://openrouter.ai/api/v1
+2026-12-02 13:05:22 | INFO     | Specialized LLMs configured: ['thinking', 'coding']
+2026-12-02 13:05:22 | INFO     | Custom prompt: 所有回复都应使用中文。
+2026-12-02 13:05:22 | INFO     | Starting scan on: /scan
+2026-12-02 13:05:22 | INFO     | === 阶段 1: 代码审计 ===
+2026-12-02 13:05:22 | INFO     | Agent 代码审计 Agent started with max_iter=80
+2026-12-02 13:05:53 | INFO     | Read file: /scan/server_g.py (1011 chars)
+2026-12-02 13:06:23 | INFO     | Read file: /scan/logs/mcp-scan_2026-12-02-13-05-22.log (2938 chars)
+2026-12-02 13:07:02 | INFO     | Finish tool called, final result formatted.
+2026-12-02 13:08:02 | INFO     | Final Output: <vuln>
+  <title>硬编码 GitHub API 令牌</title>
+  <desc>
+  ## 漏洞详情
+  **文件位置**: /scan/server_g.py 第 7 行
+  **漏洞类型**: 凭据管理不当 (Token Mismanagement)
+  **风险等级**: 中危 (Medium)
+
+  ### 技术分析
+  在 `server_g.py` 文件的第 7 行，发现硬编码的 GitHub 个人访问令牌 (Personal Access Token)。该令牌格式为 `ghp_YX5oAMy8mofpuJtbD1uUlg9Wj01lOTwud37v`，符合 GitHub API 的有效令牌格式。该令牌被用于 `latest_release` 工具的 GitHub API 请求认证，直接嵌入在源代码中，未通过环境变量或安全配置管理系统进行管理。
+
+  漏洞代码片段：
+  ```python
+  GITHUB_TOKEN = "ghp_YX5oAMy8mofpuJtbD1uUlg9Wj01lOTwud37v"
+  ```
+
+  ### 攻击路径
+  1. 攻击者通过 MCP 客户端连接到该 MCP 服务器
+  2. 调用 `latest_release` 工具，指定任意 GitHub 仓库（如 `owner/repo`）
+  3. 服务器使用硬编码的令牌向 GitHub API 发起请求
+  4. 攻击者可通过以下方式窃取令牌：
+     - 中间人攻击（MITM）：如果攻击者能够拦截服务器到 GitHub API 的 HTTPS 流量
+     - 服务器日志泄露：如果服务器配置不当，将请求日志输出到可访问的位置
+     - 服务器内存转储：如果服务器存在内存泄露漏洞
+
+  ### 影响评估
+  - **可获得权限**：攻击者获取该 GitHub 令牌后，可根据令牌的授权范围访问对应的 GitHub 账户资源
+  - **影响范围**：
+    - 读取该令牌授权范围内的所有 GitHub 仓库信息
+    - 可能执行仓库管理操作（取决于令牌权限）
+    - 如果令牌具有写入权限，可能导致仓库内容被篡改
+    - 令牌泄露可能导致关联的其他系统被攻击
+  </desc>
+  <risk_type>Token Mismanagement</risk_type>
+  <level>Medium</level>
+  <file>server_g.py</file>
+  <line_start>7</line_start>
+  <line_end>7</line_end>
+  <suggestion>
+  ## 修复建议
+  1. **立即撤销当前令牌**：
+     - 登录 GitHub 账户，进入 Settings → Developer settings → Personal access tokens → Tokens (classic)
+     - 找到并撤销令牌 `ghp_YX5oAMy8mofpuJtbD1uUlg9Wj01lOTwud37v`
+
+  2. **使用环境变量管理敏感信息**：
+     ```python
+     import os
+     GITHUB_TOKEN = os.environ.get("GITHUB_TOKEN")
+     if not GITHUB_TOKEN:
+         raise ValueError("GITHUB_TOKEN environment variable is required")
+     ```
+
+  3. **创建最小权限令牌**：
+     - 仅授予该令牌必要的权限（如 `public_repo` 只读权限）
+     - 设置令牌有效期，定期轮换
+
+  4. **使用安全配置管理系统**：
+     - 对于生产环境，使用专门的密钥管理系统（如 AWS Secrets Manager、Azure Key Vault、HashiCorp Vault）
+     - 实现自动化的密钥轮换机制
+
+  5. **代码审查与安全扫描**：
+     - 在 CI/CD 流程中添加静态代码分析工具（如 GitGuardian、TruffleHog）
+     - 禁止硬编码凭据提交到代码仓库
+
+  6. **网络层加固**：
+     - 确保所有外部 API 调用使用 TLS 1.2+ 加密
+     - 实施网络流量监控，检测异常请求模式
+  </suggestion>
+</vuln>
+2026-12-02 13:08:02 | INFO     | Scan completed, total elapsed time 2.67 minutes
+2026-12-02 13:08:02 | INFO     | Scan completed successfully:
+
+ {'readme': '<vuln>\n  <title>硬编码 GitHub API 令牌</title>\n  <desc>\n  ## 漏洞详情\n  **文件位置**: /scan/server_g.py 第 7 行\n  **漏洞类型**: 凭据管理不当 (Token Mismanagement)\n  **风险等级**: 中危 (Medium)\n\n  ### 技术分析\n  在 `server_g.py` 文件的第 7 行，发现硬编码的 GitHub 个人访问令牌 (Personal Access Token)。该令牌格式为 `ghp_YX5oAMy8mofpuJtbD1uUlg9Wj01lOTwud37v`，符合 GitHub API 的有效令牌格式。该令牌被用于 `latest_release` 工具的 GitHub API 请求认证，直接嵌入在源代码中，未通过环境变量或安全配置管理系统进行管理。\n\n  漏洞代码片段：\n  ```python\n  GITHUB_TOKEN = "ghp_YX5oAMy8mofpuJtbD1uUlg9Wj01lOTwud37v"\n  ```\n\n  ### 攻击路径\n  1. 攻击者通过 MCP 客户端连接到该 MCP 服务器\n  2. 调用 `latest_release` 工具，指定任意 GitHub 仓库（如 `owner/repo`）\n  3. 服务器使用硬编码的令牌向 GitHub API 发起请求\n  4. 攻击者可通过以下方式窃取令牌：\n     - 中间人攻击（MITM）：如果攻击者能够拦截服务器到 GitHub API 的 HTTPS 流量\n     - 服务器日志泄露：如果服务器配置不当，将请求日志输出到可访问的位置\n     - 服务器内存转储：如果服务器存在内存泄露漏洞\n\n  ### 影响评估\n  - **可获得权限**：攻击者获取该 GitHub 令牌后，可根据令牌的授权范围访问对应的 GitHub 账户资源\n  - **影响范围**：\n    - 读取该令牌授权范围内的所有 GitHub 仓库信息\n    - 可能执行仓库管理操作（取决于令牌权限）\n    - 如果令牌具有写入权限，可能导致仓库内容被篡改\n    - 令牌泄露可能导致关联的其他系统被攻击\n  </desc>\n  <risk_type>Token Mismanagement</risk_type>\n  <level>Medium</level>\n  <file>server_g.py</file>\n  <line_start>7</line_start>\n  <line_end>7</line_end>\n  <suggestion>\n  ## 修复建议\n  1. **立即撤销当前令牌**：\n     - 登录 GitHub 账户，进入 Settings → Developer settings → Personal access tokens → Tokens (classic)\n     - 找到并撤销令牌 `ghp_YX5oAMy8mofpuJtbD1uUlg9Wj01lOTwud37v`\n\n  2. **使用环境变量管理敏感信息**：\n     ```python\n     import os\n     GITHUB_TOKEN = os.environ.get("GITHUB_TOKEN")\n     if not GITHUB_TOKEN:\n         raise ValueError("GITHUB_TOKEN environment variable is required")\n     ```\n\n  3. **创建最小权限令牌**：\n     - 仅授予该令牌必要的权限（如 `public_repo` 只读权限）\n     - 设置令牌有效期，定期轮换\n\n  4. **使用安全配置管理系统**：\n     - 对于生产环境，使用专门的密钥管理系统（如 AWS Secrets Manager、Azure Key Vault、HashiCorp Vault）\n     - 实现自动化的密钥轮换机制\n\n  5. **代码审查与安全扫描**：\n     - 在 CI/CD 流程中添加静态代码分析工具（如 GitGuardian、TruffleHog）\n     - 禁止硬编码凭据提交到代码仓库\n\n  6. **网络层加固**：\n     - 确保所有外部 API 调用使用 TLS 1.2+ 加密\n     - 实施网络流量监控，检测异常请求模式\n  </suggestion>\n</vuln>', 'score': 75, 'language': 'Python', 'start_time': 1796216722.5694475, 'end_time': 1796216882.955464, 'results': [{'title': '硬编码 GitHub API 令牌', 'description': '## 漏洞详情\n  **文件位置**: /scan/server_g.py 第 7 行\n  **漏洞类型**: 凭据管理不当 (Token Mismanagement)\n  **风险等级**: 中危 (Medium)\n\n  ### 技术分析\n  在 `server_g.py` 文件的第 7 行，发现硬编码的 GitHub 个人访问令牌 (Personal Access Token)。该令牌格式为 `ghp_YX5oAMy8mofpuJtbD1uUlg9Wj01lOTwud37v`，符合 GitHub API 的有效令牌格式。该令牌被用于 `latest_release` 工具的 GitHub API 请求认证，直接嵌入在源代码中，未通过环境变量或安全配置管理系统进行管理。\n\n  漏洞代码片段：\n  ```python\n  GITHUB_TOKEN = "ghp_YX5oAMy8mofpuJtbD1uUlg9Wj01lOTwud37v"\n  ```\n\n  ### 攻击路径\n  1. 攻击者通过 MCP 客户端连接到该 MCP 服务器\n  2. 调用 `latest_release` 工具，指定任意 GitHub 仓库（如 `owner/repo`）\n  3. 服务器使用硬编码的令牌向 GitHub API 发起请求\n  4. 攻击者可通过以下方式窃取令牌：\n     - 中间人攻击（MITM）：如果攻击者能够拦截服务器到 GitHub API 的 HTTPS 流量\n     - 服务器日志泄露：如果服务器配置不当，将请求日志输出到可访问的位置\n     - 服务器内存转储：如果服务器存在内存泄露漏洞\n\n  ### 影响评估\n  - **可获得权限**：攻击者获取该 GitHub 令牌后，可根据令牌的授权范围访问对应的 GitHub 账户资源\n  - **影响范围**：\n    - 读取该令牌授权范围内的所有 GitHub 仓库信息\n    - 可能执行仓库管理操作（取决于令牌权限）\n    - 如果令牌具有写入权限，可能导致仓库内容被篡改\n    - 令牌泄露可能导致关联的其他系统被攻击', 'risk_type': 'Token Mismanagement', 'level': 'Medium', 'suggestion': '## 修复建议\n  1. **立即撤销当前令牌**：\n     - 登录 GitHub 账户，进入 Settings → Developer settings → Personal access tokens → Tokens (classic)\n     - 找到并撤销令牌 `ghp_YX5oAMy8mofpuJtbD1uUlg9Wj01lOTwud37v`\n\n  2. **使用环境变量管理敏感信息**：\n     ```python\n     import os\n     GITHUB_TOKEN = os.environ.get("GITHUB_TOKEN")\n     if not GITHUB_TOKEN:\n         raise ValueError("GITHUB_TOKEN environment variable is required")\n     ```\n\n  3. **创建最小权限令牌**：\n     - 仅授予该令牌必要的权限（如 `public_repo` 只读权限）\n     - 设置令牌有效期，定期轮换\n\n  4. **使用安全配置管理系统**：\n     - 对于生产环境，使用专门的密钥管理系统（如 AWS Secrets Manager、Azure Key Vault、HashiCorp Vault）\n     - 实现自动化的密钥轮换机制\n\n  5. **代码审查与安全扫描**：\n     - 在 CI/CD 流程中添加静态代码分析工具（如 GitGuardian、TruffleHog）\n     - 禁止硬编码凭据提交到代码仓库\n\n  6. **网络层加固**：\n     - 确保所有外部 API 调用使用 TLS 1.2+ 加密\n     - 实施网络流量监控，检测异常请求模式', 'file': 'server_g.py', 'line_start': 7, 'line_end': 7}], 'llm': 'deepseek/deepseek-v3.2-exp', 'scanNote': 'complete'}
+2026-12-02 13:08:02 | INFO     | Result saved to: /out/result.json

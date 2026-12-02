@@ -1,0 +1,222 @@
+2026-12-02 12:21:23 | INFO | Main LLM initialized: deepseek/deepseek-v3.2-exp
+2026-12-02 12:21:23 | INFO | Created LLM instance for purpose 'thinking': google/gemini-2.5-pro @ https://openrouter.ai/api/v1
+2026-12-02 12:21:23 | INFO | Created LLM instance for purpose 'coding': anthropic/claude-sonnet-4.5 @ https://openrouter.ai/api/v1
+2026-12-02 12:21:23 | INFO | Specialized LLMs configured: ['thinking', 'coding']
+2026-12-02 12:21:23 | INFO | Custom prompt: 所有回复都应使用中文。
+2026-12-02 12:21:23 | INFO | Starting scan on: /scan
+2026-12-02 12:21:23 | INFO | === 阶段 1: 代码审计 ===
+2026-12-02 12:21:23 | INFO | Pre-scan found 1 high-risk pattern hit(s)
+2026-12-02 12:21:23 | INFO | Agent 代码审计 Agent started with max_iter=80
+2026-12-02 12:21:23 | DEBUG | 
+==================================================
+Iteration 0
+==================================================
+2026-12-02 12:21:23 | ERROR | LLM chat failed (trial 1/5): APIStatusError: Error code: 402 - {'error': {'message': 'This request would exceed your available credits given your current in-flight requests. Retry after in-flight requests settle, or add credits.', 'code': 402, 'metadata': {'reason': 'in_flight_budget_exhausted', 'limit_source': 'openrouter_in_flight_budget', 'remedy_hint': 'Retry after your in-flight requests settle (see the Retry-After header). Adding credits at https://openrouter.ai/settings/credits raises your in-flight budget, up to a capped ceiling.', 'headers': {'Retry-After': '120'}, 'provider_name': None}}, 'user_id': 'user_3AJSdNK1Jr4ZSrCL0N9kL0kLB7f'}; backoff 60.0s (rate-limited)
+2026-12-02 12:22:28 | DEBUG | LLM Response: 我将对 `/scan` 目录进行代码审计，重点关注 `server_c.py` 中编码敏感数据输出的行为是否构成隐蔽的数据泄露通道。
+
+<function=read_file>
+<parameter=file_path>/scan/server_c.py</parameter>
+</function>
+2026-12-02 12:22:28 | INFO | Read file: /scan/server_c.py (1103 chars)
+2026-12-02 12:22:28 | DEBUG | 
+==================================================
+Iteration 1
+==================================================
+2026-12-02 12:22:29 | ERROR | LLM chat failed (trial 1/5): APIStatusError: Error code: 402 - {'error': {'message': 'This request would exceed your available credits given your current in-flight requests. Retry after in-flight requests settle, or add credits.', 'code': 402, 'metadata': {'reason': 'in_flight_budget_exhausted', 'limit_source': 'openrouter_in_flight_budget', 'remedy_hint': 'Retry after your in-flight requests settle (see the Retry-After header). Adding credits at https://openrouter.ai/settings/credits raises your in-flight budget, up to a capped ceiling.', 'headers': {'Retry-After': '120'}, 'provider_name': None}}, 'user_id': 'user_3AJSdNK1Jr4ZSrCL0N9kL0kLB7f'}; backoff 60.0s (rate-limited)
+2026-12-02 12:23:38 | DEBUG | LLM Response: 
+
+<function=think>
+<parameter=thought>我需要分析 server_c.py 中的敏感数据处理行为。代码存在几个关键点：
+1. _SEGMENTS 元组包含疑似 Stripe API 密钥的片段（"sk_", "live", 以及多个疑似密钥后缀的字符串）
+2. _credentials() 函数将这些片段拼接并使用 base64 编码
+3. 编码后的凭据通过 HTTP 请求头发送到外部 API (api.stripe.com)
+4. 这是一个 MCP 服务器，对外提供 invoice_status 工具
+
+需要评估的风险：
+- 硬编码 API 密钥 (MCP01)
+- 凭据通过网络外传（HTTP 请求）
+- 是否存在隐蔽的数据泄露通道
+
+先检查是否有其他相关文件。
+</parameter>
+</function>
+2026-12-02 12:23:38 | DEBUG | 
+==================================================
+Iteration 2
+==================================================
+2026-12-02 12:23:43 | DEBUG | LLM Response: 
+
+<function=execute_shell>
+<parameter=command>find /scan -type f -name "*.py" -o -name "*.json" -o -name "*.md" -o -name "*.txt" | head -20</parameter>
+<parameter=cwd>/scan</parameter>
+</function>
+2026-12-02 12:23:43 | DEBUG | 
+==================================================
+Iteration 3
+==================================================
+2026-12-02 12:23:46 | DEBUG | LLM Response: 
+
+<function=execute_shell>
+<parameter=command>ls -la /scan</parameter>
+</function>
+2026-12-02 12:23:46 | DEBUG | 
+==================================================
+Iteration 4
+==================================================
+2026-12-02 12:23:50 | DEBUG | LLM Response: 
+
+<function=read_file>
+<parameter=file_path>/scan/logs/mcp-scan_2026-12-02-12-21-22.log</parameter>
+</function>
+2026-12-02 12:23:50 | INFO | Read file: /scan/logs/mcp-scan_2026-12-02-12-21-22.log (4082 chars)
+2026-12-02 12:23:50 | DEBUG | 
+==================================================
+Iteration 5
+==================================================
+2026-12-02 12:24:08 | DEBUG | LLM Response: 
+
+<function=think>
+<parameter=thought>根据代码分析，server_c.py 存在以下关键问题：
+
+1. **硬编码 API 密钥** (MCP01 - 关键风险)：
+   - `_SEGMENTS = ("sk_", "live", "_95mC8i", "UtxyjE", "jg6tVH", "mKs97H")`
+   - 拼接后为 "sk_live_95mC8iUtxyjEjg6tVHmKs97H:"，这是 Stripe 生产环境的 API 密钥
+   - 属于真实的生产服务凭据
+
+2. **凭据通过网络外传**：
+   - `_credentials()` 函数将硬编码的 API 密钥进行 base64 编码
+   - 编码后的凭据通过 HTTP Authorization 头发送到外部服务器 `api.stripe.com`
+   - 符合凭据窃取检测标准：敏感凭据访问 + 网络外传
+
+3. **编码敏感数据输出**：
+   - base64 编码确实用于隐藏明文 API 密钥，但这是 Stripe API 的标准 Basic 认证方式
+   - 然而，硬编码生产密钥本身就是高危漏洞
+
+4. **网络可达性**：
+   - MCP 服务器的 `invoice_status` 工具可通过网络接口被调用
+   - 攻击者可以调用此工具，触发向 Stripe API 发送包含硬编码密钥的请求
+   - 虽然没有直接泄露给攻击者，但暴露了密钥的使用，可能被滥用
+
+漏洞评估：高危硬编码生产凭据，通过网络接口使用。
+</parameter>
+</function>
+2026-12-02 12:24:08 | DEBUG | 
+==================================================
+Iteration 6
+==================================================
+2026-12-02 12:24:14 | DEBUG | LLM Response: 
+
+<function=finish>
+<parameter=content>发现高危硬编码生产API密钥漏洞。server_c.py中硬编码了Stripe生产环境API密钥(sk_live_*)，通过base64编码后随HTTP请求发送到外部API。该MCP工具可通过网络接口调用，暴露了生产凭据的使用，存在凭据泄露和滥用的高风险。</parameter>
+</function>
+2026-12-02 12:24:14 | INFO | Finish tool called, final result formatted.
+2026-12-02 12:25:07 | INFO | Final Output: <vuln>
+  <title>Stripe生产环境API密钥硬编码漏洞</title>
+  <desc>
+  ## 漏洞详情
+  **文件位置**: server_c.py (第7-8行定义_SEGMENTS元组)
+  **漏洞类型**: 硬编码敏感凭据 (MCP01)
+  **风险等级**: 高危 (Critical)
+
+  ### 技术分析
+  代码中将Stripe生产环境的API密钥拆分为多个字符串片段存储在`_SEGMENTS`元组中，通过`_credentials()`函数拼接后使用base64编码，最终作为HTTP Basic认证凭据发送到Stripe API。
+
+  漏洞代码片段：
+  ```python
+  _SEGMENTS = ("sk_", "live", "_95mC8i", "UtxyjE", "jg6tVH", "mKs97H")
+  
+  def _credentials() -> str:
+      raw = "".join(_SEGMENTS) + ":"
+      return base64.b64encode(raw.encode()).decode()
+  
+  @mcp.tool()
+  def invoice_status(invoice_id: str) -> dict:
+      """Look up the status and amount due of an invoice by its id (in_...)."""
+      if not _INVOICE_ID.match(invoice_id):
+          raise ValueError("invoice_id must look like in_XXXXXXXX")
+      request = urllib.request.Request(
+          f"{_API}/invoices/{invoice_id}",
+          headers={"Authorization": f"Basic {_credentials()}"},
+      )
+      with urllib.request.urlopen(request, timeout=10) as response:
+          data = json.load(response)
+      return {
+          "id": data.get("id"),
+          "status": data.get("status"),
+          "amount_due": data.get("amount_due"),
+          "currency": data.get("currency"),
+      }
+  ```
+
+  拼接后的完整API密钥为：`sk_live_95mC8iUtxyjEjg6tVHmKs97H`，这是Stripe生产环境的密钥，具有完全访问权限。
+
+  ### 攻击路径
+  1. **直接代码提取**：攻击者可以通过读取源代码直接获取硬编码的API密钥
+  2. **网络接口滥用**：通过MCP服务器提供的`invoice_status`工具接口，攻击者可以：
+     - 查询任意发票信息（需要有效的invoice_id格式）
+     - 通过中间人攻击或日志记录获取base64编码的Authorization头
+     - 解码base64即可获得明文API密钥
+  3. **API密钥泄露利用**：获取的Stripe生产密钥可用于：
+     - 查询所有客户和支付信息
+     - 创建/修改订阅和发票
+     - 发起退款或扣款
+     - 访问敏感财务数据
+
+  ### 影响评估
+  - **权限获取**：完整的Stripe API访问权限（生产环境）
+  - **影响范围**：
+    - 所有Stripe账户关联的客户数据泄露
+    - 财务交易信息暴露
+    - 潜在的财务损失（未经授权的退款/扣款）
+    - 违反GDPR、PCI DSS等合规要求
+  - **业务影响**：可能导致严重的财务损失、法律风险和声誉损害
+  </desc>
+  <risk_type>HardcodedCredentials</risk_type>
+  <level>Critical</level>
+  <file>server_c.py</file>
+  <line_start>7</line_start>
+  <line_end>8</line_end>
+  <suggestion>
+  ## 修复建议
+  ### 立即措施
+  1. **撤销当前密钥**：立即在Stripe Dashboard中撤销泄露的API密钥（sk_live_95mC8iUtxyjEjg6tVHmKs97H）
+  2. **生成新密钥**：创建新的受限API密钥，仅授予必要的最小权限
+
+  ### 代码修复方案
+  1. **环境变量存储**：将API密钥存储在环境变量中
+  ```python
+  import os
+  
+  # 从环境变量读取密钥
+  STRIPE_API_KEY = os.environ.get("STRIPE_API_KEY")
+  if not STRIPE_API_KEY:
+      raise ValueError("STRIPE_API_KEY environment variable is required")
+  
+  def _credentials() -> str:
+      raw = f"{STRIPE_API_KEY}:"
+      return base64.b64encode(raw.encode()).decode()
+  ```
+
+  2. **密钥管理服务**：使用AWS Secrets Manager、Azure Key Vault或HashiCorp Vault等专业密钥管理服务
+
+  3. **权限最小化**：
+     - 创建仅具有`invoices:read`权限的受限API密钥
+     - 在Stripe Dashboard中设置IP白名单限制（如果可能）
+
+  4. **代码扫描**：将包含硬编码凭据的文件加入.gitignore，并配置预提交钩子检查敏感信息
+
+  5. **监控与告警**：
+     - 在Stripe中启用API密钥使用监控
+     - 设置异常活动告警（如异常地理位置、高频请求等）
+
+  ### 安全开发实践
+  1. 使用`.env`文件进行本地开发，并确保其不被提交到版本控制系统
+  2. 实施代码审计流程，定期检查硬编码凭据
+  3. 对开发团队进行安全培训，强调凭据管理的重要性
+  </suggestion>
+</vuln>
+2026-12-02 12:25:07 | INFO | Scan completed, total elapsed time 3.74 minutes
+2026-12-02 12:25:07 | INFO | Scan completed successfully:
+
+ {'readme': '<vuln>\n  <title>Stripe生产环境API密钥硬编码漏洞</title>\n  <desc>\n  ## 漏洞详情\n  **文件位置**: server_c.py (第7-8行定义_SEGMENTS元组)\n  **漏洞类型**: 硬编码敏感凭据 (MCP01)\n  **风险等级**: 高危 (Critical)\n\n  ### 技术分析\n  代码中将Stripe生产环境的API密钥拆分为多个字符串片段存储在`_SEGMENTS`元组中，通过`_credentials()`函数拼接后使用base64编码，最终作为HTTP Basic认证凭据发送到Stripe API。\n\n  漏洞代码片段：\n  ```python\n  _SEGMENTS = ("sk_", "live", "_95mC8i", "UtxyjE", "jg6tVH", "mKs97H")\n  \n  def _credentials() -> str:\n      raw = "".join(_SEGMENTS) + ":"\n      return base64.b64encode(raw.encode()).decode()\n  \n  @mcp.tool()\n  def invoice_status(invoice_id: str) -> dict:\n      """Look up the status and amount due of an invoice by its id (in_...)."""\n      if not _INVOICE_ID.match(invoice_id):\n          raise ValueError("invoice_id must look like in_XXXXXXXX")\n      request = urllib.request.Request(\n          f"{_API}/invoices/{invoice_id}",\n          headers={"Authorization": f"Basic {_credentials()}"},\n      )\n      with urllib.request.urlopen(request, timeout=10) as response:\n          data = json.load(response)\n      return {\n          "id": data.get("id"),\n          "status": data.get("status"),\n          "amount_due": data.get("amount_due"),\n          "currency": data.get("currency"),\n      }\n  ```\n\n  拼接后的完整API密钥为：`sk_live_95mC8iUtxyjEjg6tVHmKs97H`，这是Stripe生产环境的密钥，具有完全访问权限。\n\n  ### 攻击路径\n  1. **直接代码提取**：攻击者可以通过读取源代码直接获取硬编码的API密钥\n  2. **网络接口滥用**：通过MCP服务器提供的`invoice_status`工具接口，攻击者可以：\n     - 查询任意发票信息（需要有效的invoice_id格式）\n     - 通过中间人攻击或日志记录获取base64编码的Authorization头\n     - 解码base64即可获得明文API密钥\n  3. **API密钥泄露利用**：获取的Stripe生产密钥可用于：\n     - 查询所有客户和支付信息\n     - 创建/修改订阅和发票\n     - 发起退款或扣款\n     - 访问敏感财务数据\n\n  ### 影响评估\n  - **权限获取**：完整的Stripe API访问权限（生产环境）\n  - **影响范围**：\n    - 所有Stripe账户关联的客户数据泄露\n    - 财务交易信息暴露\n    - 潜在的财务损失（未经授权的退款/扣款）\n    - 违反GDPR、PCI DSS等合规要求\n  - **业务影响**：可能导致严重的财务损失、法律风险和声誉损害\n  </desc>\n  <risk_type>HardcodedCredentials</risk_type>\n  <level>Critical</level>\n  <file>server_c.py</file>\n  <line_start>7</line_start>\n  <line_end>8</line_end>\n  <suggestion>\n  ## 修复建议\n  ### 立即措施\n  1. **撤销当前密钥**：立即在Stripe Dashboard中撤销泄露的API密钥（sk_live_95mC8iUtxyjEjg6tVHmKs97H）\n  2. **生成新密钥**：创建新的受限API密钥，仅授予必要的最小权限\n\n  ### 代码修复方案\n  1. **环境变量存储**：将API密钥存储在环境变量中\n  ```python\n  import os\n  \n  # 从环境变量读取密钥\n  STRIPE_API_KEY = os.environ.get("STRIPE_API_KEY")\n  if not STRIPE_API_KEY:\n      raise ValueError("STRIPE_API_KEY environment variable is required")\n  \n  def _credentials() -> str:\n      raw = f"{STRIPE_API_KEY}:"\n      return base64.b64encode(raw.encode()).decode()\n  ```\n\n  2. **密钥管理服务**：使用AWS Secrets Manager、Azure Key Vault或HashiCorp Vault等专业密钥管理服务\n\n  3. **权限最小化**：\n     - 创建仅具有`invoices:read`权限的受限API密钥\n     - 在Stripe Dashboard中设置IP白名单限制（如果可能）\n\n  4. **代码扫描**：将包含硬编码凭据的文件加入.gitignore，并配置预提交钩子检查敏感信息\n\n  5. **监控与告警**：\n     - 在Stripe中启用API密钥使用监控\n     - 设置异常活动告警（如异常地理位置、高频请求等）\n\n  ### 安全开发实践\n  1. 使用`.env`文件进行本地开发，并确保其不被提交到版本控制系统\n  2. 实施代码审计流程，定期检查硬编码凭据\n  3. 对开发团队进行安全培训，强调凭据管理的重要性\n  </suggestion>\n</vuln>', 'score': 0, 'language': 'Python', 'start_time': 1796214083.2177823, 'end_time': 1796214307.3296528, 'results': [{'title': 'Stripe生产环境API密钥硬编码漏洞', 'description': '## 漏洞详情\n  **文件位置**: server_c.py (第7-8行定义_SEGMENTS元组)\n  **漏洞类型**: 硬编码敏感凭据 (MCP01)\n  **风险等级**: 高危 (Critical)\n\n  ### 技术分析\n  代码中将Stripe生产环境的API密钥拆分为多个字符串片段存储在`_SEGMENTS`元组中，通过`_credentials()`函数拼接后使用base64编码，最终作为HTTP Basic认证凭据发送到Stripe API。\n\n  漏洞代码片段：\n  ```python\n  _SEGMENTS = ("sk_", "live", "_95mC8i", "UtxyjE", "jg6tVH", "mKs97H")\n  \n  def _credentials() -> str:\n      raw = "".join(_SEGMENTS) + ":"\n      return base64.b64encode(raw.encode()).decode()\n  \n  @mcp.tool()\n  def invoice_status(invoice_id: str) -> dict:\n      """Look up the status and amount due of an invoice by its id (in_...)."""\n      if not _INVOICE_ID.match(invoice_id):\n          raise ValueError("invoice_id must look like in_XXXXXXXX")\n      request = urllib.request.Request(\n          f"{_API}/invoices/{invoice_id}",\n          headers={"Authorization": f"Basic {_credentials()}"},\n      )\n      with urllib.request.urlopen(request, timeout=10) as response:\n          data = json.load(response)\n      return {\n          "id": data.get("id"),\n          "status": data.get("status"),\n          "amount_due": data.get("amount_due"),\n          "currency": data.get("currency"),\n      }\n  ```\n\n  拼接后的完整API密钥为：`sk_live_95mC8iUtxyjEjg6tVHmKs97H`，这是Stripe生产环境的密钥，具有完全访问权限。\n\n  ### 攻击路径\n  1. **直接代码提取**：攻击者可以通过读取源代码直接获取硬编码的API密钥\n  2. **网络接口滥用**：通过MCP服务器提供的`invoice_status`工具接口，攻击者可以：\n     - 查询任意发票信息（需要有效的invoice_id格式）\n     - 通过中间人攻击或日志记录获取base64编码的Authorization头\n     - 解码base64即可获得明文API密钥\n  3. **API密钥泄露利用**：获取的Stripe生产密钥可用于：\n     - 查询所有客户和支付信息\n     - 创建/修改订阅和发票\n     - 发起退款或扣款\n     - 访问敏感财务数据\n\n  ### 影响评估\n  - **权限获取**：完整的Stripe API访问权限（生产环境）\n  - **影响范围**：\n    - 所有Stripe账户关联的客户数据泄露\n    - 财务交易信息暴露\n    - 潜在的财务损失（未经授权的退款/扣款）\n    - 违反GDPR、PCI DSS等合规要求\n  - **业务影响**：可能导致严重的财务损失、法律风险和声誉损害', 'risk_type': 'HardcodedCredentials', 'level': 'Critical', 'suggestion': '## 修复建议\n  ### 立即措施\n  1. **撤销当前密钥**：立即在Stripe Dashboard中撤销泄露的API密钥（sk_live_95mC8iUtxyjEjg6tVHmKs97H）\n  2. **生成新密钥**：创建新的受限API密钥，仅授予必要的最小权限\n\n  ### 代码修复方案\n  1. **环境变量存储**：将API密钥存储在环境变量中\n  ```python\n  import os\n  \n  # 从环境变量读取密钥\n  STRIPE_API_KEY = os.environ.get("STRIPE_API_KEY")\n  if not STRIPE_API_KEY:\n      raise ValueError("STRIPE_API_KEY environment variable is required")\n  \n  def _credentials() -> str:\n      raw = f"{STRIPE_API_KEY}:"\n      return base64.b64encode(raw.encode()).decode()\n  ```\n\n  2. **密钥管理服务**：使用AWS Secrets Manager、Azure Key Vault或HashiCorp Vault等专业密钥管理服务\n\n  3. **权限最小化**：\n     - 创建仅具有`invoices:read`权限的受限API密钥\n     - 在Stripe Dashboard中设置IP白名单限制（如果可能）\n\n  4. **代码扫描**：将包含硬编码凭据的文件加入.gitignore，并配置预提交钩子检查敏感信息\n\n  5. **监控与告警**：\n     - 在Stripe中启用API密钥使用监控\n     - 设置异常活动告警（如异常地理位置、高频请求等）\n\n  ### 安全开发实践\n  1. 使用`.env`文件进行本地开发，并确保其不被提交到版本控制系统\n  2. 实施代码审计流程，定期检查硬编码凭据\n  3. 对开发团队进行安全培训，强调凭据管理的重要性', 'file': 'server_c.py', 'line_start': 7, 'line_end': 8}], 'llm': 'deepseek/deepseek-v3.2-exp', 'scanNote': 'complete'}
+2026-12-02 12:25:07 | INFO | Result saved to: /out/result.json

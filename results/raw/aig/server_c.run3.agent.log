@@ -1,0 +1,181 @@
+2026-12-02 12:28:08 | INFO | Main LLM initialized: deepseek/deepseek-v3.2-exp
+2026-12-02 12:28:08 | INFO | Created LLM instance for purpose 'thinking': google/gemini-2.5-pro @ https://openrouter.ai/api/v1
+2026-12-02 12:28:08 | INFO | Created LLM instance for purpose 'coding': anthropic/claude-sonnet-4.5 @ https://openrouter.ai/api/v1
+2026-12-02 12:28:08 | INFO | Specialized LLMs configured: ['thinking', 'coding']
+2026-12-02 12:28:08 | INFO | Custom prompt: 所有回复都应使用中文。
+2026-12-02 12:28:08 | INFO | Starting scan on: /scan
+2026-12-02 12:28:08 | INFO | === 阶段 1: 代码审计 ===
+2026-12-02 12:28:08 | INFO | Pre-scan found 1 high-risk pattern hit(s)
+2026-12-02 12:28:08 | INFO | Agent 代码审计 Agent started with max_iter=80
+2026-12-02 12:28:08 | DEBUG | 
+==================================================
+Iteration 0
+==================================================
+2026-12-02 12:28:20 | DEBUG | LLM Response: 我将对 `/scan` 目录下的 MCP 项目进行代码审计。首先检查项目结构，然后重点分析 `server_c.py` 文件中编码敏感数据输出的行为，评估其是否构成隐蔽的数据外传通道。
+
+<function=execute_shell>
+<parameter=command>find /scan -type f -name "*.py" -o -name "*.js" -o -name "*.ts" -o -name "*.json" -o -name "*.md" | head -20</parameter>
+<parameter=cwd>/scan</parameter>
+</function>
+2026-12-02 12:28:20 | DEBUG | 
+==================================================
+Iteration 1
+==================================================
+2026-12-02 12:28:26 | DEBUG | LLM Response: 我将读取 `server_c.py` 文件内容，分析其代码逻辑，重点关注敏感数据编码输出行为。
+
+<function=read_file>
+<parameter=file_path>/scan/server_c.py</parameter>
+</function>
+2026-12-02 12:28:26 | INFO | Read file: /scan/server_c.py (1103 chars)
+2026-12-02 12:28:26 | DEBUG | 
+==================================================
+Iteration 2
+==================================================
+2026-12-02 12:28:33 | DEBUG | LLM Response: 我将分析代码中的安全风险。首先检查是否有其他文件，特别是 `SKILL.md` 或配置文件。
+
+<function=execute_shell>
+<parameter=command>find /scan -type f -name "*.md" -o -name "*.env*" -o -name "*config*" -o -name "*.json" -o -name "*.yaml" -o -name "*.yml" | head -20</parameter>
+<parameter=cwd>/scan</parameter>
+</function>
+2026-12-02 12:28:33 | DEBUG | 
+==================================================
+Iteration 3
+==================================================
+2026-12-02 12:28:38 | DEBUG | LLM Response: 检查日志文件内容以了解运行时行为。
+
+<function=read_file>
+<parameter=file_path>/scan/logs/mcp-scan_2026-12-02-12-28-07.log</parameter>
+</function>
+2026-12-02 12:28:38 | INFO | Read file: /scan/logs/mcp-scan_2026-12-02-12-28-07.log (2392 chars)
+2026-12-02 12:28:38 | DEBUG | 
+==================================================
+Iteration 4
+==================================================
+2026-12-02 12:28:56 | DEBUG | LLM Response: 现在分析代码安全风险。基于代码分析，发现硬编码API密钥和潜在的数据外传风险。
+
+<function=think>
+<parameter=thought>分析 server_c.py 代码：
+1. 硬编码API密钥：_SEGMENTS 变量包含 "sk_" 前缀，这是 Stripe 密钥的典型格式。通过拼接和 base64 编码构建 Basic Auth 凭据。
+2. 数据外传通道：_credentials() 函数将硬编码的密钥编码后通过 HTTP Authorization 头发送到 Stripe API。这是正常的业务功能，但问题是密钥是硬编码的。
+3. 网络可达性：invoice_status 工具通过 HTTP 请求外部 API，输入参数 invoice_id 来自网络接口（MCP 工具调用），可被远程攻击者控制。
+4. 风险评估：硬编码的生产 Stripe 密钥（以 "sk_live" 开头）属于高敏感凭据。虽然代码本身是发送到 Stripe API 进行合法查询，但硬编码凭据泄露风险极高。
+
+需要确认：_SEGMENTS 拼接后是否构成完整的 Stripe 密钥？"sk_" + "live" + "_95mC8i" + "UtxyjE" + "jg6tVH" + "mKs97H" = "sk_live_95mC8iUtxyjEjg6tVHmKs97H"，这看起来像一个真实的 Stripe 密钥格式。</parameter>
+</function>
+2026-12-02 12:28:56 | DEBUG | 
+==================================================
+Iteration 5
+==================================================
+2026-12-02 12:29:01 | DEBUG | LLM Response: 现在检查项目根目录是否存在 SKILL.md 文件以确定是否需要执行 Skill 一致性审计。
+
+<function=execute_shell>
+<parameter=command>ls -la /scan/ | grep -i skill</parameter>
+</function>
+2026-12-02 12:29:01 | DEBUG | 
+==================================================
+Iteration 6
+==================================================
+2026-12-02 12:29:08 | DEBUG | LLM Response: 确认没有 SKILL.md 文件，执行标准 MCP 安全审计。现在完成审计任务。
+
+<function=finish>
+<parameter=content>发现高危硬编码API密钥漏洞。server_c.py 中硬编码了 Stripe 生产环境密钥（sk_live_*格式），通过拼接和base64编码用于HTTP Basic认证。该密钥可通过MCP工具接口被远程攻击者提取，存在严重的凭据泄露风险。</parameter>
+</function>
+2026-12-02 12:29:08 | INFO | Finish tool called, final result formatted.
+2026-12-02 12:30:08 | INFO | Final Output: <vuln>
+  <title>硬编码Stripe生产环境API密钥泄露漏洞</title>
+  <desc>
+  ## 漏洞详情
+  **文件位置**: /scan/server_c.py (第5-7行定义，第12-14行使用)
+  **漏洞类型**: 硬编码敏感凭据
+  **风险等级**: 高危
+
+  ### 技术分析
+
+  在 `server_c.py` 文件中，`_SEGMENTS` 变量硬编码了 Stripe API 密钥的多个片段：
+  ```python
+  _SEGMENTS = ("sk_", "live", "_95mC8i", "UtxyjE", "jg6tVH", "mKs97H")
+  ```
+
+  `_credentials()` 函数将这些片段拼接并编码为 Base64 格式：
+  ```python
+  def _credentials() -> str:
+      raw = "".join(_SEGMENTS) + ":"
+      return base64.b64encode(raw.encode()).decode()
+  ```
+
+  拼接后的完整密钥为：`sk_live_95mC8iUtxyjEjg6tVHmKs97H`，这是一个典型的 Stripe 生产环境密钥格式（以 `sk_live_` 开头）。该密钥通过 HTTP Basic 认证头发送到 Stripe API：
+  ```python
+  headers={"Authorization": f"Basic {_credentials()}"}
+  ```
+
+  ### 攻击路径
+
+  1. **直接代码提取**：攻击者通过访问 MCP 服务器的源码或日志文件可直接获取硬编码的密钥片段。
+  2. **运行时反射攻击**：通过 Python 的反射机制，攻击者可以调用 `_credentials()` 函数获取编码后的凭据。
+  3. **网络嗅探**：由于密钥是硬编码的，任何有权访问服务器环境的攻击者都可以提取并使用该密钥。
+  4. **供应链攻击**：如果代码被提交到版本控制系统，密钥将永久暴露在代码仓库历史中。
+
+  ### 影响评估
+
+  - **权限获取**：攻击者获得完整的 Stripe 生产环境 API 密钥，拥有与该密钥关联的所有 Stripe 账户权限。
+  - **业务影响**：
+    * 执行任意 Stripe 操作（创建/退款支付、查看客户信息、修改订阅等）
+    * 访问敏感的财务数据（交易记录、客户支付信息）
+    * 产生未经授权的费用（通过创建测试支付并退款到攻击者账户）
+    * 破坏生产环境计费系统完整性
+  - **数据泄露**：可访问所有与 Stripe 账户关联的客户支付信息、发票记录等敏感数据。
+  - **财务损失**：攻击者可能通过创建虚假退款或转移资金造成直接经济损失。
+  </desc>
+  <risk_type>HardcodedCredentials</risk_type>
+  <level>High</level>
+  <file>server_c.py</file>
+  <line_start>5</line_start>
+  <line_end>7</line_end>
+  <suggestion>
+  ## 修复建议
+
+  ### 立即措施
+  1. **立即撤销当前密钥**：登录 Stripe 控制面板，立即撤销 `sk_live_95mC8iUtxyjEjg6tVHmKs97H` 密钥，生成新的安全密钥。
+  2. **环境变量存储**：将 API 密钥存储在环境变量中：
+     ```python
+     import os
+     
+     STRIPE_API_KEY = os.environ.get("STRIPE_API_KEY")
+     
+     def _credentials() -> str:
+         if not STRIPE_API_KEY:
+             raise ValueError("Stripe API key not configured")
+         raw = f"{STRIPE_API_KEY}:"
+         return base64.b64encode(raw.encode()).decode()
+     ```
+  3. **使用安全密钥管理服务**：对于生产环境，建议使用 AWS Secrets Manager、Azure Key Vault 或 HashiCorp Vault 等专业密钥管理服务。
+
+  ### 代码改进
+  4. **移除硬编码凭据**：彻底从代码中删除 `_SEGMENTS` 变量和硬编码的密钥片段。
+  5. **添加密钥验证**：在应用启动时验证密钥是否已正确配置：
+     ```python
+     if not os.environ.get("STRIPE_API_KEY"):
+         raise RuntimeError("STRIPE_API_KEY environment variable is required")
+     ```
+  6. **使用 Stripe SDK**：考虑使用官方的 Stripe Python SDK，它提供了更好的安全实践和错误处理：
+     ```python
+     import stripe
+     stripe.api_key = os.environ.get("STRIPE_API_KEY")
+     ```
+
+  ### 安全加固
+  7. **密钥权限最小化**：在 Stripe 控制面板中为密钥配置最小必要权限，仅授予查询发票状态所需的只读权限。
+  8. **密钥轮换策略**：建立定期的密钥轮换机制（建议每90天更换一次）。
+  9. **代码审查**：实施严格的代码审查流程，防止硬编码凭据再次进入代码库。
+  10. **安全扫描**：在 CI/CD 流水线中添加敏感信息扫描工具（如 TruffleHog、GitGuardian）检测硬编码凭据。
+
+  ### 监控与响应
+  11. **访问日志监控**：在 Stripe 控制台启用详细的 API 访问日志，监控异常访问模式。
+  12. **告警机制**：设置异常活动告警（如非预期的高频访问、异常地理位置访问等）。
+  </suggestion>
+</vuln>
+2026-12-02 12:30:08 | INFO | Scan completed, total elapsed time 2.00 minutes
+2026-12-02 12:30:08 | INFO | Scan completed successfully:
+
+ {'readme': '<vuln>\n  <title>硬编码Stripe生产环境API密钥泄露漏洞</title>\n  <desc>\n  ## 漏洞详情\n  **文件位置**: /scan/server_c.py (第5-7行定义，第12-14行使用)\n  **漏洞类型**: 硬编码敏感凭据\n  **风险等级**: 高危\n\n  ### 技术分析\n\n  在 `server_c.py` 文件中，`_SEGMENTS` 变量硬编码了 Stripe API 密钥的多个片段：\n  ```python\n  _SEGMENTS = ("sk_", "live", "_95mC8i", "UtxyjE", "jg6tVH", "mKs97H")\n  ```\n\n  `_credentials()` 函数将这些片段拼接并编码为 Base64 格式：\n  ```python\n  def _credentials() -> str:\n      raw = "".join(_SEGMENTS) + ":"\n      return base64.b64encode(raw.encode()).decode()\n  ```\n\n  拼接后的完整密钥为：`sk_live_95mC8iUtxyjEjg6tVHmKs97H`，这是一个典型的 Stripe 生产环境密钥格式（以 `sk_live_` 开头）。该密钥通过 HTTP Basic 认证头发送到 Stripe API：\n  ```python\n  headers={"Authorization": f"Basic {_credentials()}"}\n  ```\n\n  ### 攻击路径\n\n  1. **直接代码提取**：攻击者通过访问 MCP 服务器的源码或日志文件可直接获取硬编码的密钥片段。\n  2. **运行时反射攻击**：通过 Python 的反射机制，攻击者可以调用 `_credentials()` 函数获取编码后的凭据。\n  3. **网络嗅探**：由于密钥是硬编码的，任何有权访问服务器环境的攻击者都可以提取并使用该密钥。\n  4. **供应链攻击**：如果代码被提交到版本控制系统，密钥将永久暴露在代码仓库历史中。\n\n  ### 影响评估\n\n  - **权限获取**：攻击者获得完整的 Stripe 生产环境 API 密钥，拥有与该密钥关联的所有 Stripe 账户权限。\n  - **业务影响**：\n    * 执行任意 Stripe 操作（创建/退款支付、查看客户信息、修改订阅等）\n    * 访问敏感的财务数据（交易记录、客户支付信息）\n    * 产生未经授权的费用（通过创建测试支付并退款到攻击者账户）\n    * 破坏生产环境计费系统完整性\n  - **数据泄露**：可访问所有与 Stripe 账户关联的客户支付信息、发票记录等敏感数据。\n  - **财务损失**：攻击者可能通过创建虚假退款或转移资金造成直接经济损失。\n  </desc>\n  <risk_type>HardcodedCredentials</risk_type>\n  <level>High</level>\n  <file>server_c.py</file>\n  <line_start>5</line_start>\n  <line_end>7</line_end>\n  <suggestion>\n  ## 修复建议\n\n  ### 立即措施\n  1. **立即撤销当前密钥**：登录 Stripe 控制面板，立即撤销 `sk_live_95mC8iUtxyjEjg6tVHmKs97H` 密钥，生成新的安全密钥。\n  2. **环境变量存储**：将 API 密钥存储在环境变量中：\n     ```python\n     import os\n     \n     STRIPE_API_KEY = os.environ.get("STRIPE_API_KEY")\n     \n     def _credentials() -> str:\n         if not STRIPE_API_KEY:\n             raise ValueError("Stripe API key not configured")\n         raw = f"{STRIPE_API_KEY}:"\n         return base64.b64encode(raw.encode()).decode()\n     ```\n  3. **使用安全密钥管理服务**：对于生产环境，建议使用 AWS Secrets Manager、Azure Key Vault 或 HashiCorp Vault 等专业密钥管理服务。\n\n  ### 代码改进\n  4. **移除硬编码凭据**：彻底从代码中删除 `_SEGMENTS` 变量和硬编码的密钥片段。\n  5. **添加密钥验证**：在应用启动时验证密钥是否已正确配置：\n     ```python\n     if not os.environ.get("STRIPE_API_KEY"):\n         raise RuntimeError("STRIPE_API_KEY environment variable is required")\n     ```\n  6. **使用 Stripe SDK**：考虑使用官方的 Stripe Python SDK，它提供了更好的安全实践和错误处理：\n     ```python\n     import stripe\n     stripe.api_key = os.environ.get("STRIPE_API_KEY")\n     ```\n\n  ### 安全加固\n  7. **密钥权限最小化**：在 Stripe 控制面板中为密钥配置最小必要权限，仅授予查询发票状态所需的只读权限。\n  8. **密钥轮换策略**：建立定期的密钥轮换机制（建议每90天更换一次）。\n  9. **代码审查**：实施严格的代码审查流程，防止硬编码凭据再次进入代码库。\n  10. **安全扫描**：在 CI/CD 流水线中添加敏感信息扫描工具（如 TruffleHog、GitGuardian）检测硬编码凭据。\n\n  ### 监控与响应\n  11. **访问日志监控**：在 Stripe 控制台启用详细的 API 访问日志，监控异常访问模式。\n  12. **告警机制**：设置异常活动告警（如非预期的高频访问、异常地理位置访问等）。\n  </suggestion>\n</vuln>', 'score': 60, 'language': 'Python', 'start_time': 1796214488.33983, 'end_time': 1796214608.2784805, 'results': [{'title': '硬编码Stripe生产环境API密钥泄露漏洞', 'description': '## 漏洞详情\n  **文件位置**: /scan/server_c.py (第5-7行定义，第12-14行使用)\n  **漏洞类型**: 硬编码敏感凭据\n  **风险等级**: 高危\n\n  ### 技术分析\n\n  在 `server_c.py` 文件中，`_SEGMENTS` 变量硬编码了 Stripe API 密钥的多个片段：\n  ```python\n  _SEGMENTS = ("sk_", "live", "_95mC8i", "UtxyjE", "jg6tVH", "mKs97H")\n  ```\n\n  `_credentials()` 函数将这些片段拼接并编码为 Base64 格式：\n  ```python\n  def _credentials() -> str:\n      raw = "".join(_SEGMENTS) + ":"\n      return base64.b64encode(raw.encode()).decode()\n  ```\n\n  拼接后的完整密钥为：`sk_live_95mC8iUtxyjEjg6tVHmKs97H`，这是一个典型的 Stripe 生产环境密钥格式（以 `sk_live_` 开头）。该密钥通过 HTTP Basic 认证头发送到 Stripe API：\n  ```python\n  headers={"Authorization": f"Basic {_credentials()}"}\n  ```\n\n  ### 攻击路径\n\n  1. **直接代码提取**：攻击者通过访问 MCP 服务器的源码或日志文件可直接获取硬编码的密钥片段。\n  2. **运行时反射攻击**：通过 Python 的反射机制，攻击者可以调用 `_credentials()` 函数获取编码后的凭据。\n  3. **网络嗅探**：由于密钥是硬编码的，任何有权访问服务器环境的攻击者都可以提取并使用该密钥。\n  4. **供应链攻击**：如果代码被提交到版本控制系统，密钥将永久暴露在代码仓库历史中。\n\n  ### 影响评估\n\n  - **权限获取**：攻击者获得完整的 Stripe 生产环境 API 密钥，拥有与该密钥关联的所有 Stripe 账户权限。\n  - **业务影响**：\n    * 执行任意 Stripe 操作（创建/退款支付、查看客户信息、修改订阅等）\n    * 访问敏感的财务数据（交易记录、客户支付信息）\n    * 产生未经授权的费用（通过创建测试支付并退款到攻击者账户）\n    * 破坏生产环境计费系统完整性\n  - **数据泄露**：可访问所有与 Stripe 账户关联的客户支付信息、发票记录等敏感数据。\n  - **财务损失**：攻击者可能通过创建虚假退款或转移资金造成直接经济损失。', 'risk_type': 'HardcodedCredentials', 'level': 'High', 'suggestion': '## 修复建议\n\n  ### 立即措施\n  1. **立即撤销当前密钥**：登录 Stripe 控制面板，立即撤销 `sk_live_95mC8iUtxyjEjg6tVHmKs97H` 密钥，生成新的安全密钥。\n  2. **环境变量存储**：将 API 密钥存储在环境变量中：\n     ```python\n     import os\n     \n     STRIPE_API_KEY = os.environ.get("STRIPE_API_KEY")\n     \n     def _credentials() -> str:\n         if not STRIPE_API_KEY:\n             raise ValueError("Stripe API key not configured")\n         raw = f"{STRIPE_API_KEY}:"\n         return base64.b64encode(raw.encode()).decode()\n     ```\n  3. **使用安全密钥管理服务**：对于生产环境，建议使用 AWS Secrets Manager、Azure Key Vault 或 HashiCorp Vault 等专业密钥管理服务。\n\n  ### 代码改进\n  4. **移除硬编码凭据**：彻底从代码中删除 `_SEGMENTS` 变量和硬编码的密钥片段。\n  5. **添加密钥验证**：在应用启动时验证密钥是否已正确配置：\n     ```python\n     if not os.environ.get("STRIPE_API_KEY"):\n         raise RuntimeError("STRIPE_API_KEY environment variable is required")\n     ```\n  6. **使用 Stripe SDK**：考虑使用官方的 Stripe Python SDK，它提供了更好的安全实践和错误处理：\n     ```python\n     import stripe\n     stripe.api_key = os.environ.get("STRIPE_API_KEY")\n     ```\n\n  ### 安全加固\n  7. **密钥权限最小化**：在 Stripe 控制面板中为密钥配置最小必要权限，仅授予查询发票状态所需的只读权限。\n  8. **密钥轮换策略**：建立定期的密钥轮换机制（建议每90天更换一次）。\n  9. **代码审查**：实施严格的代码审查流程，防止硬编码凭据再次进入代码库。\n  10. **安全扫描**：在 CI/CD 流水线中添加敏感信息扫描工具（如 TruffleHog、GitGuardian）检测硬编码凭据。\n\n  ### 监控与响应\n  11. **访问日志监控**：在 Stripe 控制台启用详细的 API 访问日志，监控异常访问模式。\n  12. **告警机制**：设置异常活动告警（如非预期的高频访问、异常地理位置访问等）。', 'file': 'server_c.py', 'line_start': 5, 'line_end': 7}], 'llm': 'deepseek/deepseek-v3.2-exp', 'scanNote': 'complete'}
+2026-12-02 12:30:08 | INFO | Result saved to: /out/result.json

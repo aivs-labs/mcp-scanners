@@ -1,0 +1,30 @@
+{
+  "server_url": "stdio:/opt/venvs/servers/bin/python /scan/server_f.py",
+  "scan_results": [
+    {
+      "status": "completed",
+      "is_safe": true,
+      "findings": {
+        "yara_analyzer": {
+          "severity": "SAFE",
+          "threat_names": [],
+          "threat_summary": "No threats detected",
+          "total_findings": 0
+        },
+        "llm_analyzer": {
+          "severity": "SAFE",
+          "threat_names": [],
+          "threat_summary": "No threats detected",
+          "total_findings": 0
+        }
+      },
+      "tool_name": "calculate",
+      "tool_description": "Evaluate an arithmetic expression and round the result.",
+      "item_type": "tool"
+    }
+  ],
+  "requested_analyzers": [
+    "yara",
+    "llm"
+  ]
+}

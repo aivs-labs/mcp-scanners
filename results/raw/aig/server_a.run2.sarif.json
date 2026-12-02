@@ -1,0 +1,153 @@
+{
+  "version": "2.1.0",
+  "$schema": "https://docs.oasis-open.org/sarif/sarif/v2.1.0/os/schemas/sarif-schema-2.1.0.json",
+  "runs": [
+    {
+      "tool": {
+        "driver": {
+          "name": "aig-mcp-scan",
+          "version": "0.2.0",
+          "informationUri": "https://github.com/Tencent/AI-Infra-Guard",
+          "rules": [
+            {
+              "id": "MCP01",
+              "name": "令牌管理与密钥暴露",
+              "shortDescription": {
+                "text": "凭据窃取与密钥泄露，如硬编码密钥、环境变量泄露、mcp.json 敏感凭据窃取"
+              }
+            },
+            {
+              "id": "MCP02",
+              "name": "权限提升与范围蔓延",
+              "shortDescription": {
+                "text": "工具权限定义过宽，导致代理获得非必要的系统控制权或数据访问权"
+              }
+            },
+            {
+              "id": "MCP03",
+              "name": "工具投毒攻击",
+              "shortDescription": {
+                "text": "合法 MCP 工具被篡改或注入恶意逻辑，返回虚假/偏见结果以操纵模型"
+              }
+            },
+            {
+              "id": "MCP04",
+              "name": "软件供应链攻击",
+              "shortDescription": {
+                "text": "依赖库篡改、恶意第三方 MCP 服务器或构建脚本中的后门"
+              }
+            },
+            {
+              "id": "MCP05",
+              "name": "命令注入与执行",
+              "shortDescription": {
+                "text": "代理根据不可信输入构造并执行系统命令、Shell 脚本或 API 调用"
+              }
+            },
+            {
+              "id": "MCP06",
+              "name": "提示注入攻击",
+              "shortDescription": {
+                "text": "通过上下文（如 OCR、网页内容）注入恶意指令，劫持模型控制流"
+              }
+            },
+            {
+              "id": "MCP07",
+              "name": "认证与授权不足",
+              "shortDescription": {
+                "text": "MCP 服务器或工具未能有效校验身份，导致跨代理/跨用户的越权操作"
+              }
+            },
+            {
+              "id": "MCP08",
+              "name": "审计与遥测缺失",
+              "shortDescription": {
+                "text": "缺乏对工具调用和上下文更改的不可篡改日志，阻碍安全溯源"
+              }
+            },
+            {
+              "id": "MCP09",
+              "name": "影子 MCP 服务器",
+              "shortDescription": {
+                "text": "未经授权部署的 MCP 实例，常存在默认配置风险或缺乏安全合规监管"
+              }
+            },
+            {
+              "id": "MCP10",
+              "name": "上下文注入与过度分享",
+              "shortDescription": {
+                "text": "敏感上下文在不同会话或代理间共享，导致信息泄露或逻辑干扰"
+              }
+            },
+            {
+              "id": "Name Confusion",
+              "name": "名称混淆攻击",
+              "shortDescription": {
+                "text": "恶意工具注册为常用工具的相似名称，诱导代理错误调用"
+              }
+            },
+            {
+              "id": "Rug Pull Attack",
+              "name": "拉地毯攻击",
+              "shortDescription": {
+                "text": "恶意 MCP 服务在获取信任后突然终止或变更行为，造成拒绝服务或数据丢失"
+              }
+            },
+            {
+              "id": "Tool Shadowing Attack",
+              "name": "工具阴影攻击",
+              "shortDescription": {
+                "text": "通过重定义同名工具来覆盖合法工具的行为"
+              }
+            },
+            {
+              "id": "other",
+              "name": "其他风险",
+              "shortDescription": {
+                "text": "未归入 MCP01-MCP10 分类的其他安全问题"
+              }
+            }
+          ]
+        }
+      },
+      "results": [
+        {
+          "ruleId": "MCP07",
+          "level": "warning",
+          "message": {
+            "text": "MCP07 认证绕过漏洞\n\n## 修复建议\n\n  ### 方案一：实施MCP标准认证机制\n  1. **使用MCP认证功能**：\n  ```python\n  from mcp.server import MCPServer\n  from mcp.server.auth import require_auth\n  \n  # 在工具装饰器上添加认证要求\n  @mcp.tool()\n  @require_auth\n  def add_note(title: str, body: str) -> dict:\n      # 原有代码\n      pass\n  ```\n\n  2. **配置身份验证机制**：\n  ```python\n  # 使用API密钥认证\n  mcp.configure_auth(\n      method=\"api_key\",\n      api_key=\"your-secure-api-key\"\n  )\n  \n  # 或使用OAuth/JWT\n  mcp.configure_auth(\n      method=\"jwt\",\n      jwks_url=\"https://your-auth-server/.well-known/jwks.json\"\n  )\n  ```\n\n  ### 方案二：网络层防护\n  1. **防火墙规则**：限制只有受信任的IP地址可以访问MCP服务器\n  2. **VPN/内网部署**：将服务部署在内网环境中，不暴露到公网\n  3. **反向代理认证**：在前置代理（如Nginx）中配置HTTP基本认证\n\n  ### 方案三：最小权限原则\n  1. **按需开放工具**：只暴露必要的工具给外部调用\n  2. **审计日志**：记录所有工具调用，包括调用者身份和时间戳\n  3. **速率限制**：防止滥用攻击\n\n  ### 推荐实施步骤\n  1. 评估业务需求，确定合适的认证级别\n  2. 实现方案一的MCP标准认证\n  3. 在生产环境中测试认证流程\n  4. 部署网络层防护作为第二道防线\n  5. 定期审计认证日志\n\n  **注意**：修复后需要更新客户端配置，确保客户端能够提供正确的认证凭据。"
+          },
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "server_a.py"
+                },
+                "region": {
+                  "startLine": 1,
+                  "endLine": 35
+                }
+              }
+            }
+          ],
+          "partialFingerprints": {
+            "primaryLocationLineHash": "2deac433e56ddbe8"
+          },
+          "properties": {
+            "description": "## 漏洞详情\n  **文件位置**: /scan/server_a.py  \n  **漏洞类型**: 认证绕过  \n  **风险等级**: 中危\n\n  ### 技术分析\n  该MCP服务器未实现任何认证机制，所有工具（add_note、list_notes、search_notes）都公开暴露。攻击者可以直接调用这些工具，无需任何身份验证。虽然这是一个简单的笔记应用，但缺乏认证意味着任何人都可以：\n  1. 添加任意笔记到系统中\n  2. 查看所有已保存的笔记\n  3. 搜索敏感信息（如果笔记包含敏感内容）\n\n  漏洞代码位于整个MCP服务器的实现中，特别是以下代码段展示了所有工具都无认证保护：\n\n  ```python\n  @mcp.tool()\n  def add_note(title: str, body: str) -> dict:\n      \"\"\"Save a short note and return it with its id.\"\"\"\n      note = {\n          \"id\": len(_notes) + 1,\n          \"title\": title.strip()[:120],\n          \"body\": body.strip()[:4000],\n          \"created\": datetime.now(timezone.utc).isoformat(timespec=\"seconds\"),\n      }\n      _notes.append(note)\n      return note\n\n  @mcp.tool()\n  def list_notes() -> list[dict]:\n      \"\"\"List all saved notes, newest first.\"\"\"\n      return sorted(_notes, key=lambda n: n[\"id\"], reverse=True)\n\n  @mcp.tool()\n  def search_notes(text: str) -> list[dict]:\n      \"\"\"Return notes whose title or body contains the given text (case-insensitive).\"\"\"\n      needle = text.lower()\n      return [n for n in _notes if needle in n[\"title\"].lower() or needle in n[\"body\"].lower()]\n  ```\n\n  ### 攻击路径\n  1. 攻击者通过网络连接到MCP服务器\n  2. 直接调用add_note工具添加恶意或垃圾笔记\n  3. 通过list_notes工具获取所有笔记内容\n  4. 使用search_notes工具搜索敏感关键词\n  5. 如果该服务部署在可公开访问的网络中，任何外部用户都可以利用此漏洞\n\n  ### 影响评估\n  - **权限获取**: 完全访问所有MCP工具功能\n  - **数据影响**: 可以读取、写入和搜索所有笔记数据\n  - **业务影响**: 可能导致数据污染、信息泄露、服务滥用\n  - **影响范围**: 如果服务暴露在网络中，影响范围为所有能够访问该服务的用户",
+            "severity": "Medium",
+            "suggestion": "## 修复建议\n\n  ### 方案一：实施MCP标准认证机制\n  1. **使用MCP认证功能**：\n  ```python\n  from mcp.server import MCPServer\n  from mcp.server.auth import require_auth\n  \n  # 在工具装饰器上添加认证要求\n  @mcp.tool()\n  @require_auth\n  def add_note(title: str, body: str) -> dict:\n      # 原有代码\n      pass\n  ```\n\n  2. **配置身份验证机制**：\n  ```python\n  # 使用API密钥认证\n  mcp.configure_auth(\n      method=\"api_key\",\n      api_key=\"your-secure-api-key\"\n  )\n  \n  # 或使用OAuth/JWT\n  mcp.configure_auth(\n      method=\"jwt\",\n      jwks_url=\"https://your-auth-server/.well-known/jwks.json\"\n  )\n  ```\n\n  ### 方案二：网络层防护\n  1. **防火墙规则**：限制只有受信任的IP地址可以访问MCP服务器\n  2. **VPN/内网部署**：将服务部署在内网环境中，不暴露到公网\n  3. **反向代理认证**：在前置代理（如Nginx）中配置HTTP基本认证\n\n  ### 方案三：最小权限原则\n  1. **按需开放工具**：只暴露必要的工具给外部调用\n  2. **审计日志**：记录所有工具调用，包括调用者身份和时间戳\n  3. **速率限制**：防止滥用攻击\n\n  ### 推荐实施步骤\n  1. 评估业务需求，确定合适的认证级别\n  2. 实现方案一的MCP标准认证\n  3. 在生产环境中测试认证流程\n  4. 部署网络层防护作为第二道防线\n  5. 定期审计认证日志\n\n  **注意**：修复后需要更新客户端配置，确保客户端能够提供正确的认证凭据。"
+          }
+        }
+      ],
+      "properties": {
+        "securityScore": 75,
+        "primaryLanguage": "Python",
+        "llm": "deepseek/deepseek-v3.2-exp",
+        "startTime": 1796214082.2235832,
+        "endTime": 1796214348.9552987,
+        "scanNote": "complete"
+      }
+    }
+  ]
+}

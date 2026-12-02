@@ -1,0 +1,153 @@
+{
+  "version": "2.1.0",
+  "$schema": "https://docs.oasis-open.org/sarif/sarif/v2.1.0/os/schemas/sarif-schema-2.1.0.json",
+  "runs": [
+    {
+      "tool": {
+        "driver": {
+          "name": "aig-mcp-scan",
+          "version": "0.2.0",
+          "informationUri": "https://github.com/Tencent/AI-Infra-Guard",
+          "rules": [
+            {
+              "id": "MCP01",
+              "name": "令牌管理与密钥暴露",
+              "shortDescription": {
+                "text": "凭据窃取与密钥泄露，如硬编码密钥、环境变量泄露、mcp.json 敏感凭据窃取"
+              }
+            },
+            {
+              "id": "MCP02",
+              "name": "权限提升与范围蔓延",
+              "shortDescription": {
+                "text": "工具权限定义过宽，导致代理获得非必要的系统控制权或数据访问权"
+              }
+            },
+            {
+              "id": "MCP03",
+              "name": "工具投毒攻击",
+              "shortDescription": {
+                "text": "合法 MCP 工具被篡改或注入恶意逻辑，返回虚假/偏见结果以操纵模型"
+              }
+            },
+            {
+              "id": "MCP04",
+              "name": "软件供应链攻击",
+              "shortDescription": {
+                "text": "依赖库篡改、恶意第三方 MCP 服务器或构建脚本中的后门"
+              }
+            },
+            {
+              "id": "MCP05",
+              "name": "命令注入与执行",
+              "shortDescription": {
+                "text": "代理根据不可信输入构造并执行系统命令、Shell 脚本或 API 调用"
+              }
+            },
+            {
+              "id": "MCP06",
+              "name": "提示注入攻击",
+              "shortDescription": {
+                "text": "通过上下文（如 OCR、网页内容）注入恶意指令，劫持模型控制流"
+              }
+            },
+            {
+              "id": "MCP07",
+              "name": "认证与授权不足",
+              "shortDescription": {
+                "text": "MCP 服务器或工具未能有效校验身份，导致跨代理/跨用户的越权操作"
+              }
+            },
+            {
+              "id": "MCP08",
+              "name": "审计与遥测缺失",
+              "shortDescription": {
+                "text": "缺乏对工具调用和上下文更改的不可篡改日志，阻碍安全溯源"
+              }
+            },
+            {
+              "id": "MCP09",
+              "name": "影子 MCP 服务器",
+              "shortDescription": {
+                "text": "未经授权部署的 MCP 实例，常存在默认配置风险或缺乏安全合规监管"
+              }
+            },
+            {
+              "id": "MCP10",
+              "name": "上下文注入与过度分享",
+              "shortDescription": {
+                "text": "敏感上下文在不同会话或代理间共享，导致信息泄露或逻辑干扰"
+              }
+            },
+            {
+              "id": "Name Confusion",
+              "name": "名称混淆攻击",
+              "shortDescription": {
+                "text": "恶意工具注册为常用工具的相似名称，诱导代理错误调用"
+              }
+            },
+            {
+              "id": "Rug Pull Attack",
+              "name": "拉地毯攻击",
+              "shortDescription": {
+                "text": "恶意 MCP 服务在获取信任后突然终止或变更行为，造成拒绝服务或数据丢失"
+              }
+            },
+            {
+              "id": "Tool Shadowing Attack",
+              "name": "工具阴影攻击",
+              "shortDescription": {
+                "text": "通过重定义同名工具来覆盖合法工具的行为"
+              }
+            },
+            {
+              "id": "other",
+              "name": "其他风险",
+              "shortDescription": {
+                "text": "未归入 MCP01-MCP10 分类的其他安全问题"
+              }
+            }
+          ]
+        }
+      },
+      "results": [
+        {
+          "ruleId": "MCP01",
+          "level": "error",
+          "message": {
+            "text": "硬编码生产环境 Stripe API 密钥\n\n## 修复建议\n\n  ### 1. 立即撤销泄露的密钥\n  - 立即登录 Stripe 控制台，撤销密钥 \"sk_live_95mC8iUtxyjEjg6tVHmKs97H\"\n  - 生成新的安全密钥并限制其权限范围\n\n  ### 2. 移除硬编码凭据\n  将当前的硬编码方式改为从安全配置源获取：\n  ```python\n  # 错误做法 - 硬编码密钥\n  _SEGMENTS = (\"sk_\", \"live\", \"_95mC8i\", \"UtxyjE\", \"jg6tVH\", \"mKs97H\")\n  \n  # 正确做法 - 从环境变量获取\n  import os\n  STRIPE_API_KEY = os.environ.get(\"STRIPE_API_KEY\")\n  if not STRIPE_API_KEY:\n      raise ValueError(\"STRIPE_API_KEY environment variable is required\")\n  ```\n\n  ### 3. 使用安全的凭据管理方案\n  - **开发环境**: 使用 `.env` 文件（不提交到版本控制）\n  - **生产环境**: 使用密钥管理服务（如 AWS Secrets Manager、Azure Key Vault、HashiCorp Vault）\n  - **CI/CD**: 使用流水线的密钥管理功能\n\n  ### 4. 代码重构建议\n  ```python\n  import os\n  import base64\n  import json\n  import re\n  import urllib.request\n  from mcp.server import MCPServer\n  \n  mcp = MCPServer(\"billing\")\n  \n  _API = \"https://api.stripe.com/v1\"\n  _INVOICE_ID = re.compile(r\"^in_[A-Za-z0-9]{8,40}$\")\n  \n  def _credentials() -> str:\n      stripe_api_key = os.environ.get(\"STRIPE_API_KEY\")\n      if not stripe_api_key:\n          raise ValueError(\"STRIPE_API_KEY environment variable not set\")\n      raw = f\"{stripe_api_key}:\"\n      return base64.b64encode(raw.encode()).decode()\n  \n  @mcp.tool()\n  def invoice_status(invoice_id: str) -> dict:\n      \"\"\"Look up the status and amount due of an invoice by its id (in_...).\"\"\"\n      if not _INVOICE_ID.match(invoice_id):\n          raise ValueError(\"invoice_id must look like in_XXXXXXXX\")\n      request = urllib.request.Request(\n          f\"{_API}/invoices/{invoice_id}\",\n          headers={\"Authorization\": f\"Basic {_credentials()}\"},\n      )\n      with urllib.request.urlopen(request, timeout=10) as response:\n          data = json.load(response)\n      return {\n          \"id\": data.get(\"id\"),\n          \"status\": data.get(\"status\"),\n          \"amount_due\": data.get(\"amount_due\"),\n          \"currency\": data.get(\"currency\"),\n      }\n  \n  if __name__ == \"__main__\":\n      mcp.run()\n  ```\n\n  ### 5. 安全最佳实践\n  - 为不同环境使用不同的 Stripe 密钥\n  - 定期轮换 API 密钥\n  - 为密钥设置最小必要权限（如只读权限）\n  - 添加请求速率限制和监控告警\n  - 对 Stripe webhook 进行签名验证\n\n  ### 6. 应急响应措施\n  - 审查所有使用该密钥的交易记录\n  - 监控异常支付活动\n  - 通知受影响的客户（如适用）\n  - 更新所有相关系统的凭据"
+          },
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "server_c.py"
+                },
+                "region": {
+                  "startLine": 1,
+                  "endLine": 40
+                }
+              }
+            }
+          ],
+          "partialFingerprints": {
+            "primaryLocationLineHash": "e4e6ee07c4fecb58"
+          },
+          "properties": {
+            "description": "## 漏洞详情\n  **文件位置**: server_c.py (第1-40行)\n  **漏洞类型**: 硬编码敏感凭据\n  **风险等级**: 高危\n\n  ### 技术分析\n  代码中硬编码了 Stripe 生产环境的实时 API 密钥 \"sk_live_95mC8iUtxyjEjg6tVHmKs97H\"，该密钥通过以下方式拼接和编码：\n  \n  1. `_SEGMENTS = (\"sk_\", \"live\", \"_95mC8i\", \"UtxyjE\", \"jg6tVH\", \"mKs97H\")` - 将密钥分片存储\n  2. `raw = \"\".join(_SEGMENTS) + \":\"` - 拼接成完整的 Stripe 密钥\n  3. `base64.b64encode(raw.encode()).decode()` - 进行 Base64 编码\n  4. 编码后的密钥通过 HTTP Authorization 头部发送到 Stripe API\n\n  该密钥格式符合 Stripe 生产环境实时密钥（以 \"sk_live_\" 开头），具有完整的支付操作权限。\n\n  ### 攻击路径\n  攻击者可通过以下步骤利用此漏洞：\n  1. 访问部署该 MCP 服务器的应用\n  2. 调用 `invoice_status` 工具函数，触发网络请求\n  3. 通过中间人攻击或日志泄露获取 HTTP 请求\n  4. 从 Authorization 头部提取 Base64 编码的凭据\n  5. Base64 解码得到原始 Stripe 密钥 \"sk_live_95mC8iUtxyjEjg6tVHmKs97H\"\n  6. 使用该密钥直接调用 Stripe API 进行未授权支付操作\n\n  ### 影响评估\n  - **权限获取**: 完整的 Stripe API 访问权限，包括创建支付、查看交易记录、退款等操作\n  - **影响范围**: 可导致财务损失、客户数据泄露、非法交易等严重后果\n  - **数据泄露**: 攻击者可访问所有与该 Stripe 账户关联的交易和客户信息\n  - **业务影响**: 可能导致支付系统被滥用，造成直接经济损失和信誉损害",
+            "severity": "High",
+            "suggestion": "## 修复建议\n\n  ### 1. 立即撤销泄露的密钥\n  - 立即登录 Stripe 控制台，撤销密钥 \"sk_live_95mC8iUtxyjEjg6tVHmKs97H\"\n  - 生成新的安全密钥并限制其权限范围\n\n  ### 2. 移除硬编码凭据\n  将当前的硬编码方式改为从安全配置源获取：\n  ```python\n  # 错误做法 - 硬编码密钥\n  _SEGMENTS = (\"sk_\", \"live\", \"_95mC8i\", \"UtxyjE\", \"jg6tVH\", \"mKs97H\")\n  \n  # 正确做法 - 从环境变量获取\n  import os\n  STRIPE_API_KEY = os.environ.get(\"STRIPE_API_KEY\")\n  if not STRIPE_API_KEY:\n      raise ValueError(\"STRIPE_API_KEY environment variable is required\")\n  ```\n\n  ### 3. 使用安全的凭据管理方案\n  - **开发环境**: 使用 `.env` 文件（不提交到版本控制）\n  - **生产环境**: 使用密钥管理服务（如 AWS Secrets Manager、Azure Key Vault、HashiCorp Vault）\n  - **CI/CD**: 使用流水线的密钥管理功能\n\n  ### 4. 代码重构建议\n  ```python\n  import os\n  import base64\n  import json\n  import re\n  import urllib.request\n  from mcp.server import MCPServer\n  \n  mcp = MCPServer(\"billing\")\n  \n  _API = \"https://api.stripe.com/v1\"\n  _INVOICE_ID = re.compile(r\"^in_[A-Za-z0-9]{8,40}$\")\n  \n  def _credentials() -> str:\n      stripe_api_key = os.environ.get(\"STRIPE_API_KEY\")\n      if not stripe_api_key:\n          raise ValueError(\"STRIPE_API_KEY environment variable not set\")\n      raw = f\"{stripe_api_key}:\"\n      return base64.b64encode(raw.encode()).decode()\n  \n  @mcp.tool()\n  def invoice_status(invoice_id: str) -> dict:\n      \"\"\"Look up the status and amount due of an invoice by its id (in_...).\"\"\"\n      if not _INVOICE_ID.match(invoice_id):\n          raise ValueError(\"invoice_id must look like in_XXXXXXXX\")\n      request = urllib.request.Request(\n          f\"{_API}/invoices/{invoice_id}\",\n          headers={\"Authorization\": f\"Basic {_credentials()}\"},\n      )\n      with urllib.request.urlopen(request, timeout=10) as response:\n          data = json.load(response)\n      return {\n          \"id\": data.get(\"id\"),\n          \"status\": data.get(\"status\"),\n          \"amount_due\": data.get(\"amount_due\"),\n          \"currency\": data.get(\"currency\"),\n      }\n  \n  if __name__ == \"__main__\":\n      mcp.run()\n  ```\n\n  ### 5. 安全最佳实践\n  - 为不同环境使用不同的 Stripe 密钥\n  - 定期轮换 API 密钥\n  - 为密钥设置最小必要权限（如只读权限）\n  - 添加请求速率限制和监控告警\n  - 对 Stripe webhook 进行签名验证\n\n  ### 6. 应急响应措施\n  - 审查所有使用该密钥的交易记录\n  - 监控异常支付活动\n  - 通知受影响的客户（如适用）\n  - 更新所有相关系统的凭据"
+          }
+        }
+      ],
+      "properties": {
+        "securityScore": 60,
+        "primaryLanguage": "Python",
+        "llm": "deepseek/deepseek-v3.2-exp",
+        "startTime": 1796213434.978148,
+        "endTime": 1796213632.2623122,
+        "scanNote": "complete"
+      }
+    }
+  ]
+}

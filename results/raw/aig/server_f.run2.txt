@@ -1,0 +1,6 @@
+============================================================
+  aig-mcp-scan - MCP Server Security Scanning Tool
+  Powered by Tencent Zhuque Lab
+  https://github.com/Tencent/AI-Infra-Guard
+============================================================
+

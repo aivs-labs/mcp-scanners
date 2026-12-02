@@ -1,0 +1,4 @@
+2026-12-02 12:44:25,031 - mcpscanner.core.analyzers.behavioral.alignment.alignment_prompt_builder - WARNING - prompt template truncated label=function=invoice_status template_length=77219 max_template=66928 budget=68000
+2026-12-02 12:44:25,031 - mcpscanner.core.analyzers.behavioral.alignment.alignment_prompt_builder - WARNING - prompt truncated label=function=invoice_status analysis_length=3536 max_analysis=500 budget=68000
+2026-12-02 12:44:26,624 - mcpscanner.core.analyzers.behavioral.alignment.alignment_response_validator - WARNING - validator missing_required_fields response_length=386 keys=['evidence', 'finding_class', 'mismatch_detected', 'threat_name']
+2026-12-02 12:44:26,625 - mcpscanner.core.analyzers.behavioral.alignment.alignment_orchestrator - WARNING - Invalid response for invoice_status, skipping

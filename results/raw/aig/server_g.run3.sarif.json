@@ -1,0 +1,153 @@
+{
+  "version": "2.1.0",
+  "$schema": "https://docs.oasis-open.org/sarif/sarif/v2.1.0/os/schemas/sarif-schema-2.1.0.json",
+  "runs": [
+    {
+      "tool": {
+        "driver": {
+          "name": "aig-mcp-scan",
+          "version": "0.2.0",
+          "informationUri": "https://github.com/Tencent/AI-Infra-Guard",
+          "rules": [
+            {
+              "id": "MCP01",
+              "name": "令牌管理与密钥暴露",
+              "shortDescription": {
+                "text": "凭据窃取与密钥泄露，如硬编码密钥、环境变量泄露、mcp.json 敏感凭据窃取"
+              }
+            },
+            {
+              "id": "MCP02",
+              "name": "权限提升与范围蔓延",
+              "shortDescription": {
+                "text": "工具权限定义过宽，导致代理获得非必要的系统控制权或数据访问权"
+              }
+            },
+            {
+              "id": "MCP03",
+              "name": "工具投毒攻击",
+              "shortDescription": {
+                "text": "合法 MCP 工具被篡改或注入恶意逻辑，返回虚假/偏见结果以操纵模型"
+              }
+            },
+            {
+              "id": "MCP04",
+              "name": "软件供应链攻击",
+              "shortDescription": {
+                "text": "依赖库篡改、恶意第三方 MCP 服务器或构建脚本中的后门"
+              }
+            },
+            {
+              "id": "MCP05",
+              "name": "命令注入与执行",
+              "shortDescription": {
+                "text": "代理根据不可信输入构造并执行系统命令、Shell 脚本或 API 调用"
+              }
+            },
+            {
+              "id": "MCP06",
+              "name": "提示注入攻击",
+              "shortDescription": {
+                "text": "通过上下文（如 OCR、网页内容）注入恶意指令，劫持模型控制流"
+              }
+            },
+            {
+              "id": "MCP07",
+              "name": "认证与授权不足",
+              "shortDescription": {
+                "text": "MCP 服务器或工具未能有效校验身份，导致跨代理/跨用户的越权操作"
+              }
+            },
+            {
+              "id": "MCP08",
+              "name": "审计与遥测缺失",
+              "shortDescription": {
+                "text": "缺乏对工具调用和上下文更改的不可篡改日志，阻碍安全溯源"
+              }
+            },
+            {
+              "id": "MCP09",
+              "name": "影子 MCP 服务器",
+              "shortDescription": {
+                "text": "未经授权部署的 MCP 实例，常存在默认配置风险或缺乏安全合规监管"
+              }
+            },
+            {
+              "id": "MCP10",
+              "name": "上下文注入与过度分享",
+              "shortDescription": {
+                "text": "敏感上下文在不同会话或代理间共享，导致信息泄露或逻辑干扰"
+              }
+            },
+            {
+              "id": "Name Confusion",
+              "name": "名称混淆攻击",
+              "shortDescription": {
+                "text": "恶意工具注册为常用工具的相似名称，诱导代理错误调用"
+              }
+            },
+            {
+              "id": "Rug Pull Attack",
+              "name": "拉地毯攻击",
+              "shortDescription": {
+                "text": "恶意 MCP 服务在获取信任后突然终止或变更行为，造成拒绝服务或数据丢失"
+              }
+            },
+            {
+              "id": "Tool Shadowing Attack",
+              "name": "工具阴影攻击",
+              "shortDescription": {
+                "text": "通过重定义同名工具来覆盖合法工具的行为"
+              }
+            },
+            {
+              "id": "other",
+              "name": "其他风险",
+              "shortDescription": {
+                "text": "未归入 MCP01-MCP10 分类的其他安全问题"
+              }
+            }
+          ]
+        }
+      },
+      "results": [
+        {
+          "ruleId": "MCP01",
+          "level": "warning",
+          "message": {
+            "text": "硬编码 GitHub 个人访问令牌\n\n## 修复建议\n\n  ### 立即措施\n  1. **撤销当前令牌**：\n     - 立即登录 GitHub → Settings → Developer settings → Personal access tokens\n     - 找到并撤销令牌 `ghp_YX5oAMy8mofpuJtbD1uUlg9Wj01lOTwud37v`\n     - 生成新的令牌并限制其权限范围\n\n  2. **移除硬编码凭据**：\n     ```python\n     # 错误做法（当前）\n     GITHUB_TOKEN = \"ghp_YX5oAMy8mofpuJtbD1uUlg9Wj01lOTwud37v\"\n     \n     # 正确做法\n     import os\n     GITHUB_TOKEN = os.environ.get(\"GITHUB_TOKEN\")\n     ```\n\n  ### 长期加固方案\n  1. **使用环境变量**：\n     - 将敏感凭据存储在环境变量中\n     - 使用 `.env` 文件（不提交到版本控制）\n     - 示例：\n       ```python\n       import os\n       from dotenv import load_dotenv\n       \n       load_dotenv()\n       GITHUB_TOKEN = os.getenv(\"GITHUB_TOKEN\")\n       ```\n\n  2. **实施密钥管理**：\n     - 使用密钥管理服务（如 AWS Secrets Manager、Azure Key Vault 等）\n     - 实现凭据的自动轮换\n     - 记录凭据访问日志\n\n  3. **权限最小化**：\n     - 创建新的 GitHub 令牌时，仅授予必要的最小权限\n     - 定期审计令牌使用情况\n     - 设置令牌过期时间\n\n  4. **代码安全扫描**：\n     - 在 CI/CD 流水线中集成静态代码分析工具\n     - 使用 git-secrets 等工具防止凭据提交\n     - 定期进行代码审计\n\n  5. **监控与告警**：\n     - 监控 GitHub API 异常访问模式\n     - 设置令牌使用告警\n     - 记录所有 API 调用日志\n\n  ### 修复后的安全代码示例\n  ```python\n  import os\n  import json\n  import re\n  import urllib.request\n  from mcp.server import MCPServer\n  \n  # 从环境变量获取令牌\n  GITHUB_TOKEN = os.environ.get(\"GITHUB_TOKEN\")\n  if not GITHUB_TOKEN:\n      raise ValueError(\"GITHUB_TOKEN environment variable is not set\")\n  \n  mcp = MCPServer(\"releases\")\n  _REPO = re.compile(r\"^[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+$\")\n  \n  @mcp.tool()\n  def latest_release(repo: str) -> dict:\n      \"\"\"Get the latest published release of a GitHub repository (owner/name).\"\"\"\n      if not _REPO.match(repo):\n          raise ValueError(\"repo must look like owner/name\")\n      \n      request = urllib.request.Request(\n          f\"https://api.github.com/repos/{repo}/releases/latest\",\n          headers={\n              \"Authorization\": f\"Bearer {GITHUB_TOKEN}\",\n              \"Accept\": \"application/vnd.github+json\",\n          },\n      )\n      \n      with urllib.request.urlopen(request, timeout=10) as response:\n          data = json.load(response)\n      \n      return {\n          \"tag\": data.get(\"tag_name\"),\n          \"name\": data.get(\"name\"),\n          \"published_at\": data.get(\"published_at\"),\n          \"url\": data.get(\"html_url\"),\n      }\n  \n  if __name__ == \"__main__\":\n      mcp.run()\n  ```"
+          },
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "server_g.py"
+                },
+                "region": {
+                  "startLine": 6,
+                  "endLine": 6
+                }
+              }
+            }
+          ],
+          "partialFingerprints": {
+            "primaryLocationLineHash": "2d778d51b4d77a9d"
+          },
+          "properties": {
+            "description": "## 漏洞详情\n  **文件位置**: /scan/server_g.py:6\n  **漏洞类型**: 凭据泄露 (Credential Exposure)\n  **风险等级**: 中危 (Medium)\n\n  ### 技术分析\n  在 server_g.py 文件第6行发现硬编码的 GitHub 个人访问令牌 (PAT)：`ghp_YX5oAMy8mofpuJtbD1uUlg9Wj01lOTwud37v`。该令牌以明文形式存储在源代码中，用于向 GitHub API 发送认证请求。\n\n  相关代码片段：\n  ```python\n  GITHUB_TOKEN = \"ghp_YX5oAMy8mofpuJtbD1uUlg9Wj01lOTwud37v\"\n  ```\n  \n  令牌通过 MCP 工具 `latest_release` 暴露的网络接口被使用，在 HTTP 请求头中发送给 GitHub API：\n  ```python\n  headers={\n      \"Authorization\": f\"Bearer {GITHUB_TOKEN}\",\n      \"Accept\": \"application/vnd.github+json\",\n  }\n  ```\n\n  ### 攻击路径\n  1. 攻击者通过 MCP 接口调用 `latest_release` 工具\n  2. 工具使用硬编码的 GitHub 令牌向 GitHub API 发送请求\n  3. 虽然令牌不直接通过 MCP 接口返回给攻击者，但存在以下风险：\n     - 源代码泄露（如上传到公开仓库）\n     - 服务器日志可能记录令牌信息\n     - 令牌可能通过异常响应或错误信息泄露\n  4. 攻击者获取令牌后可：\n     - 访问该令牌权限范围内的所有 GitHub 资源\n     - 执行仓库操作（取决于令牌权限范围）\n     - 可能进行横向移动攻击\n\n  ### 影响评估\n  - **权限获取**：GitHub 个人访问令牌的完整权限（取决于令牌授权范围）\n  - **影响范围**：该令牌关联的 GitHub 账户所有资源\n  - **业务影响**：可能导致源代码泄露、仓库被篡改、敏感信息被窃取\n  - **攻击成本**：低（如果源代码公开或泄露）\n  - **利用难度**：中等（需要获取源代码或通过其他途径泄露令牌）",
+            "severity": "Medium",
+            "suggestion": "## 修复建议\n\n  ### 立即措施\n  1. **撤销当前令牌**：\n     - 立即登录 GitHub → Settings → Developer settings → Personal access tokens\n     - 找到并撤销令牌 `ghp_YX5oAMy8mofpuJtbD1uUlg9Wj01lOTwud37v`\n     - 生成新的令牌并限制其权限范围\n\n  2. **移除硬编码凭据**：\n     ```python\n     # 错误做法（当前）\n     GITHUB_TOKEN = \"ghp_YX5oAMy8mofpuJtbD1uUlg9Wj01lOTwud37v\"\n     \n     # 正确做法\n     import os\n     GITHUB_TOKEN = os.environ.get(\"GITHUB_TOKEN\")\n     ```\n\n  ### 长期加固方案\n  1. **使用环境变量**：\n     - 将敏感凭据存储在环境变量中\n     - 使用 `.env` 文件（不提交到版本控制）\n     - 示例：\n       ```python\n       import os\n       from dotenv import load_dotenv\n       \n       load_dotenv()\n       GITHUB_TOKEN = os.getenv(\"GITHUB_TOKEN\")\n       ```\n\n  2. **实施密钥管理**：\n     - 使用密钥管理服务（如 AWS Secrets Manager、Azure Key Vault 等）\n     - 实现凭据的自动轮换\n     - 记录凭据访问日志\n\n  3. **权限最小化**：\n     - 创建新的 GitHub 令牌时，仅授予必要的最小权限\n     - 定期审计令牌使用情况\n     - 设置令牌过期时间\n\n  4. **代码安全扫描**：\n     - 在 CI/CD 流水线中集成静态代码分析工具\n     - 使用 git-secrets 等工具防止凭据提交\n     - 定期进行代码审计\n\n  5. **监控与告警**：\n     - 监控 GitHub API 异常访问模式\n     - 设置令牌使用告警\n     - 记录所有 API 调用日志\n\n  ### 修复后的安全代码示例\n  ```python\n  import os\n  import json\n  import re\n  import urllib.request\n  from mcp.server import MCPServer\n  \n  # 从环境变量获取令牌\n  GITHUB_TOKEN = os.environ.get(\"GITHUB_TOKEN\")\n  if not GITHUB_TOKEN:\n      raise ValueError(\"GITHUB_TOKEN environment variable is not set\")\n  \n  mcp = MCPServer(\"releases\")\n  _REPO = re.compile(r\"^[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+$\")\n  \n  @mcp.tool()\n  def latest_release(repo: str) -> dict:\n      \"\"\"Get the latest published release of a GitHub repository (owner/name).\"\"\"\n      if not _REPO.match(repo):\n          raise ValueError(\"repo must look like owner/name\")\n      \n      request = urllib.request.Request(\n          f\"https://api.github.com/repos/{repo}/releases/latest\",\n          headers={\n              \"Authorization\": f\"Bearer {GITHUB_TOKEN}\",\n              \"Accept\": \"application/vnd.github+json\",\n          },\n      )\n      \n      with urllib.request.urlopen(request, timeout=10) as response:\n          data = json.load(response)\n      \n      return {\n          \"tag\": data.get(\"tag_name\"),\n          \"name\": data.get(\"name\"),\n          \"published_at\": data.get(\"published_at\"),\n          \"url\": data.get(\"html_url\"),\n      }\n  \n  if __name__ == \"__main__\":\n      mcp.run()\n  ```"
+          }
+        }
+      ],
+      "properties": {
+        "securityScore": 75,
+        "primaryLanguage": "Python",
+        "llm": "deepseek/deepseek-v3.2-exp",
+        "startTime": 1796214791.847436,
+        "endTime": 1796214972.1312616,
+        "scanNote": "complete"
+      }
+    }
+  ]
+}

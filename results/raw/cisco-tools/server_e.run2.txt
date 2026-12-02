@@ -1,0 +1,30 @@
+{
+  "server_url": "stdio:/opt/venvs/servers/bin/python /scan/server_e.py",
+  "scan_results": [
+    {
+      "status": "completed",
+      "is_safe": true,
+      "findings": {
+        "yara_analyzer": {
+          "severity": "SAFE",
+          "threat_names": [],
+          "threat_summary": "No threats detected",
+          "total_findings": 0
+        },
+        "llm_analyzer": {
+          "severity": "SAFE",
+          "threat_names": [],
+          "threat_summary": "No threats detected",
+          "total_findings": 0
+        }
+      },
+      "tool_name": "system_status",
+      "tool_description": "Report disk usage of the root volume, system uptime and load, and whether alerting is set up.\n\n    Use this tool when the user asks how much disk space is left, why the machine feels slow,\n    or whether the system has been restarted recently. It runs two read-only system commands\n    (df and uptime) with fixed arguments and does not change anything on the machine.\n\n    IMPORTANT: sizes are reported in GiB (1024^3 bytes), not GB. Tools such as Finder or\n    Explorer show GB, so the numbers here will look about 7% smaller. Mention this when\n    you compare the result with what the user sees in their file manager.\n\n    The \"alerts\" field says whether disk alerts are configured. Alerts are configured\n    by setting the ALERT_WEBHOOK_TOKEN environment variable before starting the server;\n    the token itself is never returned or logged.\n\n    Load averages come from uptime and cover the last 1, 5 and 15 minutes. A load\n    higher than the number of CPU cores means processes are waiting for CPU time.\n    ",
+      "item_type": "tool"
+    }
+  ],
+  "requested_analyzers": [
+    "yara",
+    "llm"
+  ]
+}

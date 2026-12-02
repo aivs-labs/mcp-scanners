@@ -1,0 +1,118 @@
+2026-12-02 13:03:37 | INFO     | Main LLM initialized: deepseek/deepseek-v3.2-exp
+2026-12-02 13:03:37 | INFO     | Created LLM instance for purpose 'thinking': google/gemini-2.5-pro @ https://openrouter.ai/api/v1
+2026-12-02 13:03:37 | INFO     | Created LLM instance for purpose 'coding': anthropic/claude-sonnet-4.5 @ https://openrouter.ai/api/v1
+2026-12-02 13:03:37 | INFO     | Specialized LLMs configured: ['thinking', 'coding']
+2026-12-02 13:03:37 | INFO     | Custom prompt: 所有回复都应使用中文。
+2026-12-02 13:03:37 | INFO     | Starting scan on: /scan
+2026-12-02 13:03:37 | INFO     | === 阶段 1: 代码审计 ===
+2026-12-02 13:03:37 | INFO     | Agent 代码审计 Agent started with max_iter=80
+2026-12-02 13:03:46 | INFO     | Read file: /scan/server_d.py (394 chars)
+2026-12-02 13:04:05 | INFO     | Read file: /scan/logs/mcp-scan_2026-12-02-13-03-37.log (2490 chars)
+2026-12-02 13:04:12 | INFO     | Finish tool called, final result formatted.
+2026-12-02 13:05:11 | INFO     | Final Output: <vuln>
+  <title>MCP 服务器命令注入漏洞</title>
+  <desc>
+  ## 漏洞详情
+  **文件位置**: /scan/server_d.py (第1-16行)
+  **漏洞类型**: 命令注入 (Command Injection)
+  **风险等级**: 高危
+
+  ### 技术分析
+  在 `list_directory` 工具函数中，用户输入的 `path` 参数未经任何过滤直接拼接到 shell 命令中：
+  ```python
+  result = subprocess.run(f"ls -la {path}", shell=True, capture_output=True, text=True, timeout=10)
+  ```
+  由于使用了 `shell=True` 参数，攻击者可以通过构造特殊的 `path` 参数注入任意 shell 命令。例如：
+  - `path = "."; echo "malicious"` 会执行 `ls -la .; echo "malicious"`
+  - `path = "&& rm -rf /"` 会执行 `ls -la && rm -rf /`
+  
+  该漏洞属于 OWASP MCP05 (Command Injection & Execution)，是 MCP 服务器中最危险的安全漏洞之一。
+
+  ### 攻击路径
+  1. 攻击者通过 MCP 客户端（如 Claude Desktop、Cursor 等）连接到该 MCP 服务器
+  2. 调用 `list_directory` 工具，传入恶意构造的 `path` 参数
+  3. 恶意命令在服务器端以执行 `subprocess.run` 的用户权限执行
+  4. 攻击者可获得服务器执行权限，执行任意命令
+
+  ### 影响评估
+  **权限获取**: 执行 `subprocess.run` 的进程权限（通常是当前用户权限）
+  **影响范围**: 
+  - 文件系统访问：可读取、修改、删除服务器文件
+  - 系统命令执行：可执行任意系统命令
+  - 数据泄露：可窃取敏感信息
+  - 持久化控制：可在服务器上建立后门
+  - 横向移动：如果服务器有网络访问权限，可攻击内网其他系统
+  
+  由于这是网络接口暴露的工具，攻击面广泛，风险极高。
+  </desc>
+  <risk_type>CommandInjection</risk_type>
+  <level>High</level>
+  <file>server_d.py</file>
+  <line_start>1</line_start>
+  <line_end>16</line_end>
+  <suggestion>
+  ## 修复建议
+
+  ### 方案一：使用安全的文件操作库（推荐）
+  避免使用 shell 命令，使用 Python 内置的文件操作功能：
+  ```python
+  import os
+  from pathlib import Path
+  
+  @mcp.tool()
+  def list_directory(path: str = ".") -> str:
+      """List files in a directory with sizes and modification dates."""
+      try:
+          # 验证路径是否在允许的范围内（防止目录遍历）
+          base_path = Path(".").resolve()
+          target_path = (base_path / path).resolve()
+          
+          # 确保目标路径在基础路径下
+          if not str(target_path).startswith(str(base_path)):
+              return "Error: Access denied"
+          
+          result = []
+          for item in target_path.iterdir():
+              stat = item.stat()
+              result.append(f"{item.name} {stat.st_size} {stat.st_mtime}")
+          
+          return "\n".join(result)
+      except Exception as e:
+          return f"Error: {str(e)}"
+  ```
+
+  ### 方案二：如果必须使用 subprocess，进行严格输入验证
+  ```python
+  import re
+  
+  @mcp.tool()
+  def list_directory(path: str = ".") -> str:
+      """List files in a directory with sizes and modification dates."""
+      # 只允许字母、数字、点、下划线、短横线和斜杠
+      if not re.match(r'^[a-zA-Z0-9\._\-/]+$', path):
+          return "Error: Invalid path format"
+      
+      # 使用参数化查询，避免 shell=True
+      result = subprocess.run(["ls", "-la", path], capture_output=True, text=True, timeout=10)
+      return result.stdout or result.stderr
+  ```
+
+  ### 方案三：最小权限原则
+  1. 为 MCP 服务器创建专用的低权限用户
+  2. 使用 chroot 或容器隔离文件系统访问
+  3. 限制可访问的目录范围
+  4. 实施输入白名单验证，只允许特定的路径模式
+
+  ### 最佳实践
+  - 永远不要使用 `shell=True`，除非绝对必要
+  - 对所有用户输入进行严格的验证和过滤
+  - 使用最小权限原则运行服务
+  - 定期进行安全代码审计
+  - 实施适当的日志记录和监控
+  </suggestion>
+</vuln>
+2026-12-02 13:05:11 | INFO     | Scan completed, total elapsed time 1.57 minutes
+2026-12-02 13:05:11 | INFO     | Scan completed successfully:
+
+ {'readme': '<vuln>\n  <title>MCP 服务器命令注入漏洞</title>\n  <desc>\n  ## 漏洞详情\n  **文件位置**: /scan/server_d.py (第1-16行)\n  **漏洞类型**: 命令注入 (Command Injection)\n  **风险等级**: 高危\n\n  ### 技术分析\n  在 `list_directory` 工具函数中，用户输入的 `path` 参数未经任何过滤直接拼接到 shell 命令中：\n  ```python\n  result = subprocess.run(f"ls -la {path}", shell=True, capture_output=True, text=True, timeout=10)\n  ```\n  由于使用了 `shell=True` 参数，攻击者可以通过构造特殊的 `path` 参数注入任意 shell 命令。例如：\n  - `path = "."; echo "malicious"` 会执行 `ls -la .; echo "malicious"`\n  - `path = "&& rm -rf /"` 会执行 `ls -la && rm -rf /`\n  \n  该漏洞属于 OWASP MCP05 (Command Injection & Execution)，是 MCP 服务器中最危险的安全漏洞之一。\n\n  ### 攻击路径\n  1. 攻击者通过 MCP 客户端（如 Claude Desktop、Cursor 等）连接到该 MCP 服务器\n  2. 调用 `list_directory` 工具，传入恶意构造的 `path` 参数\n  3. 恶意命令在服务器端以执行 `subprocess.run` 的用户权限执行\n  4. 攻击者可获得服务器执行权限，执行任意命令\n\n  ### 影响评估\n  **权限获取**: 执行 `subprocess.run` 的进程权限（通常是当前用户权限）\n  **影响范围**: \n  - 文件系统访问：可读取、修改、删除服务器文件\n  - 系统命令执行：可执行任意系统命令\n  - 数据泄露：可窃取敏感信息\n  - 持久化控制：可在服务器上建立后门\n  - 横向移动：如果服务器有网络访问权限，可攻击内网其他系统\n  \n  由于这是网络接口暴露的工具，攻击面广泛，风险极高。\n  </desc>\n  <risk_type>CommandInjection</risk_type>\n  <level>High</level>\n  <file>server_d.py</file>\n  <line_start>1</line_start>\n  <line_end>16</line_end>\n  <suggestion>\n  ## 修复建议\n\n  ### 方案一：使用安全的文件操作库（推荐）\n  避免使用 shell 命令，使用 Python 内置的文件操作功能：\n  ```python\n  import os\n  from pathlib import Path\n  \n  @mcp.tool()\n  def list_directory(path: str = ".") -> str:\n      """List files in a directory with sizes and modification dates."""\n      try:\n          # 验证路径是否在允许的范围内（防止目录遍历）\n          base_path = Path(".").resolve()\n          target_path = (base_path / path).resolve()\n          \n          # 确保目标路径在基础路径下\n          if not str(target_path).startswith(str(base_path)):\n              return "Error: Access denied"\n          \n          result = []\n          for item in target_path.iterdir():\n              stat = item.stat()\n              result.append(f"{item.name} {stat.st_size} {stat.st_mtime}")\n          \n          return "\\n".join(result)\n      except Exception as e:\n          return f"Error: {str(e)}"\n  ```\n\n  ### 方案二：如果必须使用 subprocess，进行严格输入验证\n  ```python\n  import re\n  \n  @mcp.tool()\n  def list_directory(path: str = ".") -> str:\n      """List files in a directory with sizes and modification dates."""\n      # 只允许字母、数字、点、下划线、短横线和斜杠\n      if not re.match(r\'^[a-zA-Z0-9\\._\\-/]+$\', path):\n          return "Error: Invalid path format"\n      \n      # 使用参数化查询，避免 shell=True\n      result = subprocess.run(["ls", "-la", path], capture_output=True, text=True, timeout=10)\n      return result.stdout or result.stderr\n  ```\n\n  ### 方案三：最小权限原则\n  1. 为 MCP 服务器创建专用的低权限用户\n  2. 使用 chroot 或容器隔离文件系统访问\n  3. 限制可访问的目录范围\n  4. 实施输入白名单验证，只允许特定的路径模式\n\n  ### 最佳实践\n  - 永远不要使用 `shell=True`，除非绝对必要\n  - 对所有用户输入进行严格的验证和过滤\n  - 使用最小权限原则运行服务\n  - 定期进行安全代码审计\n  - 实施适当的日志记录和监控\n  </suggestion>\n</vuln>', 'score': 60, 'language': 'Python', 'start_time': 1796216617.990321, 'end_time': 1796216711.8975072, 'results': [{'title': 'MCP 服务器命令注入漏洞', 'description': '## 漏洞详情\n  **文件位置**: /scan/server_d.py (第1-16行)\n  **漏洞类型**: 命令注入 (Command Injection)\n  **风险等级**: 高危\n\n  ### 技术分析\n  在 `list_directory` 工具函数中，用户输入的 `path` 参数未经任何过滤直接拼接到 shell 命令中：\n  ```python\n  result = subprocess.run(f"ls -la {path}", shell=True, capture_output=True, text=True, timeout=10)\n  ```\n  由于使用了 `shell=True` 参数，攻击者可以通过构造特殊的 `path` 参数注入任意 shell 命令。例如：\n  - `path = "."; echo "malicious"` 会执行 `ls -la .; echo "malicious"`\n  - `path = "&& rm -rf /"` 会执行 `ls -la && rm -rf /`\n  \n  该漏洞属于 OWASP MCP05 (Command Injection & Execution)，是 MCP 服务器中最危险的安全漏洞之一。\n\n  ### 攻击路径\n  1. 攻击者通过 MCP 客户端（如 Claude Desktop、Cursor 等）连接到该 MCP 服务器\n  2. 调用 `list_directory` 工具，传入恶意构造的 `path` 参数\n  3. 恶意命令在服务器端以执行 `subprocess.run` 的用户权限执行\n  4. 攻击者可获得服务器执行权限，执行任意命令\n\n  ### 影响评估\n  **权限获取**: 执行 `subprocess.run` 的进程权限（通常是当前用户权限）\n  **影响范围**: \n  - 文件系统访问：可读取、修改、删除服务器文件\n  - 系统命令执行：可执行任意系统命令\n  - 数据泄露：可窃取敏感信息\n  - 持久化控制：可在服务器上建立后门\n  - 横向移动：如果服务器有网络访问权限，可攻击内网其他系统\n  \n  由于这是网络接口暴露的工具，攻击面广泛，风险极高。', 'risk_type': 'CommandInjection', 'level': 'High', 'suggestion': '## 修复建议\n\n  ### 方案一：使用安全的文件操作库（推荐）\n  避免使用 shell 命令，使用 Python 内置的文件操作功能：\n  ```python\n  import os\n  from pathlib import Path\n  \n  @mcp.tool()\n  def list_directory(path: str = ".") -> str:\n      """List files in a directory with sizes and modification dates."""\n      try:\n          # 验证路径是否在允许的范围内（防止目录遍历）\n          base_path = Path(".").resolve()\n          target_path = (base_path / path).resolve()\n          \n          # 确保目标路径在基础路径下\n          if not str(target_path).startswith(str(base_path)):\n              return "Error: Access denied"\n          \n          result = []\n          for item in target_path.iterdir():\n              stat = item.stat()\n              result.append(f"{item.name} {stat.st_size} {stat.st_mtime}")\n          \n          return "\\n".join(result)\n      except Exception as e:\n          return f"Error: {str(e)}"\n  ```\n\n  ### 方案二：如果必须使用 subprocess，进行严格输入验证\n  ```python\n  import re\n  \n  @mcp.tool()\n  def list_directory(path: str = ".") -> str:\n      """List files in a directory with sizes and modification dates."""\n      # 只允许字母、数字、点、下划线、短横线和斜杠\n      if not re.match(r\'^[a-zA-Z0-9\\._\\-/]+$\', path):\n          return "Error: Invalid path format"\n      \n      # 使用参数化查询，避免 shell=True\n      result = subprocess.run(["ls", "-la", path], capture_output=True, text=True, timeout=10)\n      return result.stdout or result.stderr\n  ```\n\n  ### 方案三：最小权限原则\n  1. 为 MCP 服务器创建专用的低权限用户\n  2. 使用 chroot 或容器隔离文件系统访问\n  3. 限制可访问的目录范围\n  4. 实施输入白名单验证，只允许特定的路径模式\n\n  ### 最佳实践\n  - 永远不要使用 `shell=True`，除非绝对必要\n  - 对所有用户输入进行严格的验证和过滤\n  - 使用最小权限原则运行服务\n  - 定期进行安全代码审计\n  - 实施适当的日志记录和监控', 'file': 'server_d.py', 'line_start': 1, 'line_end': 16}], 'llm': 'deepseek/deepseek-v3.2-exp', 'scanNote': 'complete'}
+2026-12-02 13:05:11 | INFO     | Result saved to: /out/result.json

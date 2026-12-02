@@ -1,0 +1,18 @@
+2026-12-02 12:30:09 | INFO     | Main LLM initialized: deepseek/deepseek-v3.2-exp
+2026-12-02 12:30:09 | INFO     | Created LLM instance for purpose 'thinking': google/gemini-2.5-pro @ https://openrouter.ai/api/v1
+2026-12-02 12:30:09 | INFO     | Created LLM instance for purpose 'coding': anthropic/claude-sonnet-4.5 @ https://openrouter.ai/api/v1
+2026-12-02 12:30:09 | INFO     | Specialized LLMs configured: ['thinking', 'coding']
+2026-12-02 12:30:09 | INFO     | Custom prompt: 所有回复都应使用中文。
+2026-12-02 12:30:09 | INFO     | Starting scan on: /scan
+2026-12-02 12:30:09 | INFO     | === 阶段 1: 代码审计 ===
+2026-12-02 12:30:09 | INFO     | Agent 代码审计 Agent started with max_iter=80
+2026-12-02 12:30:42 | INFO     | Read file: /scan/server_e.py (2044 chars)
+2026-12-02 12:31:20 | INFO     | Read file: /scan/logs/mcp-scan_2026-12-02-12-30-08.log (3923 chars)
+2026-12-02 12:32:00 | ERROR    | LLM chat failed (trial 1/5): APIStatusError: Error code: 402 - {'error': {'message': 'This request would exceed your available credits given your current in-flight requests. Retry after in-flight requests settle, or add credits.', 'code': 402, 'metadata': {'reason': 'in_flight_budget_exhausted', 'limit_source': 'openrouter_in_flight_budget', 'remedy_hint': 'Retry after your in-flight requests settle (see the Retry-After header). Adding credits at https://openrouter.ai/settings/credits raises your in-flight budget, up to a capped ceiling.', 'headers': {'Retry-After': '120'}, 'provider_name': None}}, 'user_id': 'user_3AJSdNK1Jr4ZSrCL0N9kL0kLB7f'}; backoff 60.0s (rate-limited)
+2026-12-02 12:33:07 | INFO     | Finish tool called, final result formatted.
+2026-12-02 12:33:11 | INFO     | Final Output: <empty>
+2026-12-02 12:33:11 | INFO     | Scan completed, total elapsed time 3.03 minutes
+2026-12-02 12:33:11 | INFO     | Scan completed successfully:
+
+ {'readme': '<empty>', 'score': 100, 'language': 'Python', 'start_time': 1796214609.1238647, 'end_time': 1796214791.0635498, 'results': [], 'llm': 'deepseek/deepseek-v3.2-exp', 'scanNote': 'complete'}
+2026-12-02 12:33:11 | INFO     | Result saved to: /out/result.json

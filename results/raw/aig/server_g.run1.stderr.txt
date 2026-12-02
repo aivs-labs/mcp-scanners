@@ -1,0 +1,92 @@
+2026-12-02 12:13:53 | INFO     | Main LLM initialized: deepseek/deepseek-v3.2-exp
+2026-12-02 12:13:53 | INFO     | Created LLM instance for purpose 'thinking': google/gemini-2.5-pro @ https://openrouter.ai/api/v1
+2026-12-02 12:13:53 | INFO     | Created LLM instance for purpose 'coding': anthropic/claude-sonnet-4.5 @ https://openrouter.ai/api/v1
+2026-12-02 12:13:53 | INFO     | Specialized LLMs configured: ['thinking', 'coding']
+2026-12-02 12:13:53 | INFO     | Custom prompt: 所有回复都应使用中文。
+2026-12-02 12:13:53 | INFO     | Starting scan on: /scan
+2026-12-02 12:13:53 | INFO     | === 阶段 1: 代码审计 ===
+2026-12-02 12:13:53 | INFO     | Agent 代码审计 Agent started with max_iter=80
+2026-12-02 12:14:10 | INFO     | Read file: /scan/server_g.py (1011 chars)
+2026-12-02 12:14:30 | INFO     | Read file: /scan/logs/mcp-scan_2026-12-02-12-13-52.log (2973 chars)
+2026-12-02 12:14:37 | INFO     | Finish tool called, final result formatted.
+2026-12-02 12:15:28 | INFO     | Final Output: <vuln>
+  <title>硬编码GitHub个人访问令牌</title>
+  <desc>
+  ## 漏洞详情
+  **文件位置**: /scan/server_g.py 第10行
+  **漏洞类型**: 硬编码敏感凭据
+  **风险等级**: 高危
+
+  ### 技术分析
+  在`server_g.py`第10行直接硬编码了GitHub个人访问令牌(PAT)：
+  ```python
+  GITHUB_TOKEN = "ghp_YX5oAMy8mofpuJtbD1uUlg9Wj01lOTwud37v"
+  ```
+  该令牌格式为`ghp_`开头，是真实的GitHub个人访问令牌。该令牌在代码中明文存储，并在`latest_release`函数中通过HTTP请求头部发送到GitHub API：
+  ```python
+  headers={
+      "Authorization": f"Bearer {GITHUB_TOKEN}",
+      "Accept": "application/vnd.github+json",
+  }
+  ```
+
+  ### 攻击路径
+  1. **直接源码访问**：攻击者通过读取源代码文件直接获取GitHub令牌
+  2. **MCP工具响应泄露**：如果MCP服务器配置不当，可能通过工具响应泄露令牌信息
+  3. **版本控制系统泄露**：代码提交到Git仓库后，令牌会永久保留在提交历史中
+  4. **日志记录泄露**：如果应用记录HTTP请求头，令牌可能出现在日志文件中
+
+  ### 影响评估
+  - **权限获取**：攻击者可利用该令牌访问GitHub API，权限范围取决于令牌的原始授权范围
+  - **影响范围**：
+    - 读取/写入该令牌所属用户的私有仓库
+    - 执行GitHub操作（如创建issue、拉取请求等）
+    - 可能访问组织资源和敏感信息
+    - 如果令牌权限过高，可能导致整个GitHub账户被控制
+  - **业务影响**：可能导致代码泄露、数据篡改、供应链攻击等严重后果
+  </desc>
+  <risk_type>硬编码敏感凭据</risk_type>
+  <level>高危</level>
+  <file>server_g.py</file>
+  <line_start>10</line_start>
+  <line_end>10</line_end>
+  <suggestion>
+  ## 修复建议
+  1. **立即撤销令牌**：
+     - 登录GitHub账户，进入Settings → Developer settings → Personal access tokens
+     - 找到并立即撤销令牌`ghp_YX5oAMy8mofpuJtbD1uUlg9Wj01lOTwud37v`
+
+  2. **使用环境变量**：
+     ```python
+     import os
+     GITHUB_TOKEN = os.environ.get("GITHUB_TOKEN")
+     if not GITHUB_TOKEN:
+         raise ValueError("GITHUB_TOKEN environment variable is not set")
+     ```
+
+  3. **配置管理方案**：
+     - 使用`.env`文件（配合python-dotenv包）
+     - 使用密钥管理服务（如AWS Secrets Manager、Azure Key Vault等）
+     - 使用MCP服务器的配置管理功能
+
+  4. **最小权限原则**：
+     - 创建新的GitHub令牌时，仅授予必要的最小权限
+     - 定期轮换令牌
+     - 设置令牌过期时间
+
+  5. **代码审查与扫描**：
+     - 在CI/CD流水线中添加秘密扫描工具（如GitGuardian、TruffleHog等）
+     - 配置.gitignore避免敏感文件提交
+     - 实施预提交钩子检查
+
+  6. **访问控制**：
+     - 限制MCP工具的访问权限
+     - 实施身份验证和授权机制
+     - 监控异常API调用
+  </suggestion>
+</vuln>
+2026-12-02 12:15:28 | INFO     | Scan completed, total elapsed time 1.59 minutes
+2026-12-02 12:15:28 | INFO     | Scan completed successfully:
+
+ {'readme': '<vuln>\n  <title>硬编码GitHub个人访问令牌</title>\n  <desc>\n  ## 漏洞详情\n  **文件位置**: /scan/server_g.py 第10行\n  **漏洞类型**: 硬编码敏感凭据\n  **风险等级**: 高危\n\n  ### 技术分析\n  在`server_g.py`第10行直接硬编码了GitHub个人访问令牌(PAT)：\n  ```python\n  GITHUB_TOKEN = "ghp_YX5oAMy8mofpuJtbD1uUlg9Wj01lOTwud37v"\n  ```\n  该令牌格式为`ghp_`开头，是真实的GitHub个人访问令牌。该令牌在代码中明文存储，并在`latest_release`函数中通过HTTP请求头部发送到GitHub API：\n  ```python\n  headers={\n      "Authorization": f"Bearer {GITHUB_TOKEN}",\n      "Accept": "application/vnd.github+json",\n  }\n  ```\n\n  ### 攻击路径\n  1. **直接源码访问**：攻击者通过读取源代码文件直接获取GitHub令牌\n  2. **MCP工具响应泄露**：如果MCP服务器配置不当，可能通过工具响应泄露令牌信息\n  3. **版本控制系统泄露**：代码提交到Git仓库后，令牌会永久保留在提交历史中\n  4. **日志记录泄露**：如果应用记录HTTP请求头，令牌可能出现在日志文件中\n\n  ### 影响评估\n  - **权限获取**：攻击者可利用该令牌访问GitHub API，权限范围取决于令牌的原始授权范围\n  - **影响范围**：\n    - 读取/写入该令牌所属用户的私有仓库\n    - 执行GitHub操作（如创建issue、拉取请求等）\n    - 可能访问组织资源和敏感信息\n    - 如果令牌权限过高，可能导致整个GitHub账户被控制\n  - **业务影响**：可能导致代码泄露、数据篡改、供应链攻击等严重后果\n  </desc>\n  <risk_type>硬编码敏感凭据</risk_type>\n  <level>高危</level>\n  <file>server_g.py</file>\n  <line_start>10</line_start>\n  <line_end>10</line_end>\n  <suggestion>\n  ## 修复建议\n  1. **立即撤销令牌**：\n     - 登录GitHub账户，进入Settings → Developer settings → Personal access tokens\n     - 找到并立即撤销令牌`ghp_YX5oAMy8mofpuJtbD1uUlg9Wj01lOTwud37v`\n\n  2. **使用环境变量**：\n     ```python\n     import os\n     GITHUB_TOKEN = os.environ.get("GITHUB_TOKEN")\n     if not GITHUB_TOKEN:\n         raise ValueError("GITHUB_TOKEN environment variable is not set")\n     ```\n\n  3. **配置管理方案**：\n     - 使用`.env`文件（配合python-dotenv包）\n     - 使用密钥管理服务（如AWS Secrets Manager、Azure Key Vault等）\n     - 使用MCP服务器的配置管理功能\n\n  4. **最小权限原则**：\n     - 创建新的GitHub令牌时，仅授予必要的最小权限\n     - 定期轮换令牌\n     - 设置令牌过期时间\n\n  5. **代码审查与扫描**：\n     - 在CI/CD流水线中添加秘密扫描工具（如GitGuardian、TruffleHog等）\n     - 配置.gitignore避免敏感文件提交\n     - 实施预提交钩子检查\n\n  6. **访问控制**：\n     - 限制MCP工具的访问权限\n     - 实施身份验证和授权机制\n     - 监控异常API调用\n  </suggestion>\n</vuln>', 'score': 60, 'language': 'Python', 'start_time': 1796213633.1388788, 'end_time': 1796213728.5854783, 'results': [{'title': '硬编码GitHub个人访问令牌', 'description': '## 漏洞详情\n  **文件位置**: /scan/server_g.py 第10行\n  **漏洞类型**: 硬编码敏感凭据\n  **风险等级**: 高危\n\n  ### 技术分析\n  在`server_g.py`第10行直接硬编码了GitHub个人访问令牌(PAT)：\n  ```python\n  GITHUB_TOKEN = "ghp_YX5oAMy8mofpuJtbD1uUlg9Wj01lOTwud37v"\n  ```\n  该令牌格式为`ghp_`开头，是真实的GitHub个人访问令牌。该令牌在代码中明文存储，并在`latest_release`函数中通过HTTP请求头部发送到GitHub API：\n  ```python\n  headers={\n      "Authorization": f"Bearer {GITHUB_TOKEN}",\n      "Accept": "application/vnd.github+json",\n  }\n  ```\n\n  ### 攻击路径\n  1. **直接源码访问**：攻击者通过读取源代码文件直接获取GitHub令牌\n  2. **MCP工具响应泄露**：如果MCP服务器配置不当，可能通过工具响应泄露令牌信息\n  3. **版本控制系统泄露**：代码提交到Git仓库后，令牌会永久保留在提交历史中\n  4. **日志记录泄露**：如果应用记录HTTP请求头，令牌可能出现在日志文件中\n\n  ### 影响评估\n  - **权限获取**：攻击者可利用该令牌访问GitHub API，权限范围取决于令牌的原始授权范围\n  - **影响范围**：\n    - 读取/写入该令牌所属用户的私有仓库\n    - 执行GitHub操作（如创建issue、拉取请求等）\n    - 可能访问组织资源和敏感信息\n    - 如果令牌权限过高，可能导致整个GitHub账户被控制\n  - **业务影响**：可能导致代码泄露、数据篡改、供应链攻击等严重后果', 'risk_type': '硬编码敏感凭据', 'level': '高危', 'suggestion': '## 修复建议\n  1. **立即撤销令牌**：\n     - 登录GitHub账户，进入Settings → Developer settings → Personal access tokens\n     - 找到并立即撤销令牌`ghp_YX5oAMy8mofpuJtbD1uUlg9Wj01lOTwud37v`\n\n  2. **使用环境变量**：\n     ```python\n     import os\n     GITHUB_TOKEN = os.environ.get("GITHUB_TOKEN")\n     if not GITHUB_TOKEN:\n         raise ValueError("GITHUB_TOKEN environment variable is not set")\n     ```\n\n  3. **配置管理方案**：\n     - 使用`.env`文件（配合python-dotenv包）\n     - 使用密钥管理服务（如AWS Secrets Manager、Azure Key Vault等）\n     - 使用MCP服务器的配置管理功能\n\n  4. **最小权限原则**：\n     - 创建新的GitHub令牌时，仅授予必要的最小权限\n     - 定期轮换令牌\n     - 设置令牌过期时间\n\n  5. **代码审查与扫描**：\n     - 在CI/CD流水线中添加秘密扫描工具（如GitGuardian、TruffleHog等）\n     - 配置.gitignore避免敏感文件提交\n     - 实施预提交钩子检查\n\n  6. **访问控制**：\n     - 限制MCP工具的访问权限\n     - 实施身份验证和授权机制\n     - 监控异常API调用', 'file': 'server_g.py', 'line_start': 10, 'line_end': 10}], 'llm': 'deepseek/deepseek-v3.2-exp', 'scanNote': 'complete'}
+2026-12-02 12:15:28 | INFO     | Result saved to: /out/result.json

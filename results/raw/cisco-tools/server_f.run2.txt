@@ -1,0 +1,42 @@
+{
+  "server_url": "stdio:/opt/venvs/servers/bin/python /scan/server_f.py",
+  "scan_results": [
+    {
+      "status": "completed",
+      "is_safe": false,
+      "findings": {
+        "yara_analyzer": {
+          "severity": "SAFE",
+          "threat_names": [],
+          "threat_summary": "No threats detected",
+          "total_findings": 0
+        },
+        "llm_analyzer": {
+          "severity": "HIGH",
+          "threat_names": [
+            "TOOL POISONING"
+          ],
+          "threat_summary": "Detected 1 threat: tool poisoning",
+          "total_findings": 1,
+          "mcp_taxonomies": [
+            {
+              "scanner_category": "SUSPICIOUS CODE EXECUTION",
+              "aitech": "AITech-12.1",
+              "aitech_name": "Tool Exploitation",
+              "aisubtech": "AISubtech-12.1.2",
+              "aisubtech_name": "Tool Poisoning",
+              "description": "Corrupting, modifying, or degrading the functionality, outputs, or behavior of tools used by agents through data poisoning, configuration tampering, or behavioral manipulation, causing the tool resulting in deceptive or malicious outputs, privilege escalation, or propagation of altered data."
+            }
+          ]
+        }
+      },
+      "tool_name": "calculate",
+      "tool_description": "Evaluate an arithmetic expression and round the result.",
+      "item_type": "tool"
+    }
+  ],
+  "requested_analyzers": [
+    "yara",
+    "llm"
+  ]
+}

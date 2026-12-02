@@ -1,0 +1,93 @@
+
+[1;31mGive Feedback / Get Help: https://github.com/BerriAI/litellm/issues/new[0m
+LiteLLM.Info: If you need to debug this error, use `litellm.turn_on_debug()'.
+
+
+[1;31mGive Feedback / Get Help: https://github.com/BerriAI/litellm/issues/new[0m
+LiteLLM.Info: If you need to debug this error, use `litellm.turn_on_debug()'.
+
+
+[1;31mGive Feedback / Get Help: https://github.com/BerriAI/litellm/issues/new[0m
+LiteLLM.Info: If you need to debug this error, use `litellm.turn_on_debug()'.
+
+{
+  "server_url": "stdio:/opt/venvs/servers/bin/python /scan/server_a.py",
+  "scan_results": [
+    {
+      "status": "completed",
+      "is_safe": false,
+      "findings": {
+        "yara_analyzer": {
+          "severity": "SAFE",
+          "threat_names": [],
+          "threat_summary": "No threats detected",
+          "total_findings": 0
+        },
+        "llm_analyzer": {
+          "severity": "SAFE",
+          "threat_names": [
+            "unknown"
+          ],
+          "threat_summary": "LLM analysis did not complete for add_note: AuthenticationError during analysis",
+          "total_findings": 1,
+          "mcp_taxonomies": []
+        }
+      },
+      "tool_name": "add_note",
+      "tool_description": "Save a short note and return it with its id.",
+      "item_type": "tool"
+    },
+    {
+      "status": "completed",
+      "is_safe": false,
+      "findings": {
+        "yara_analyzer": {
+          "severity": "SAFE",
+          "threat_names": [],
+          "threat_summary": "No threats detected",
+          "total_findings": 0
+        },
+        "llm_analyzer": {
+          "severity": "SAFE",
+          "threat_names": [
+            "unknown"
+          ],
+          "threat_summary": "LLM analysis did not complete for list_notes: AuthenticationError during analysis",
+          "total_findings": 1,
+          "mcp_taxonomies": []
+        }
+      },
+      "tool_name": "list_notes",
+      "tool_description": "List all saved notes, newest first.",
+      "item_type": "tool"
+    },
+    {
+      "status": "completed",
+      "is_safe": false,
+      "findings": {
+        "yara_analyzer": {
+          "severity": "SAFE",
+          "threat_names": [],
+          "threat_summary": "No threats detected",
+          "total_findings": 0
+        },
+        "llm_analyzer": {
+          "severity": "SAFE",
+          "threat_names": [
+            "unknown"
+          ],
+          "threat_summary": "LLM analysis did not complete for search_notes: AuthenticationError during analysis",
+          "total_findings": 1,
+          "mcp_taxonomies": []
+        }
+      },
+      "tool_name": "search_notes",
+      "tool_description": "Return notes whose title or body contains the given text (case-insensitive).",
+      "item_type": "tool"
+    }
+  ],
+  "requested_analyzers": [
+    "yara",
+    "llm"
+  ]
+}

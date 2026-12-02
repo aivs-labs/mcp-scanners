@@ -1,0 +1,129 @@
+2026-12-02 12:21:22 | INFO     | Main LLM initialized: deepseek/deepseek-v3.2-exp
+2026-12-02 12:21:22 | INFO     | Created LLM instance for purpose 'thinking': google/gemini-2.5-pro @ https://openrouter.ai/api/v1
+2026-12-02 12:21:22 | INFO     | Created LLM instance for purpose 'coding': anthropic/claude-sonnet-4.5 @ https://openrouter.ai/api/v1
+2026-12-02 12:21:22 | INFO     | Specialized LLMs configured: ['thinking', 'coding']
+2026-12-02 12:21:22 | INFO     | Custom prompt: 所有回复都应使用中文。
+2026-12-02 12:21:22 | INFO     | Starting scan on: /scan
+2026-12-02 12:21:22 | INFO     | === 阶段 1: 代码审计 ===
+2026-12-02 12:21:22 | INFO     | Agent 代码审计 Agent started with max_iter=80
+2026-12-02 12:21:22 | ERROR    | LLM chat failed (trial 1/5): APIStatusError: Error code: 402 - {'error': {'message': 'This request would exceed your available credits given your current in-flight requests. Retry after in-flight requests settle, or add credits.', 'code': 402, 'metadata': {'reason': 'in_flight_budget_exhausted', 'limit_source': 'openrouter_in_flight_budget', 'remedy_hint': 'Retry after your in-flight requests settle (see the Retry-After header). Adding credits at https://openrouter.ai/settings/credits raises your in-flight budget, up to a capped ceiling.', 'headers': {'Retry-After': '120'}, 'provider_name': None}}, 'user_id': 'user_3AJSdNK1Jr4ZSrCL0N9kL0kLB7f'}; backoff 60.0s (rate-limited)
+2026-12-02 12:22:31 | ERROR    | LLM chat failed (trial 1/5): APIStatusError: Error code: 402 - {'error': {'message': 'This request would exceed your available credits given your current in-flight requests. Retry after in-flight requests settle, or add credits.', 'code': 402, 'metadata': {'reason': 'in_flight_budget_exhausted', 'limit_source': 'openrouter_in_flight_budget', 'remedy_hint': 'Retry after your in-flight requests settle (see the Retry-After header). Adding credits at https://openrouter.ai/settings/credits raises your in-flight budget, up to a capped ceiling.', 'headers': {'Retry-After': '120'}, 'provider_name': None}}, 'user_id': 'user_3AJSdNK1Jr4ZSrCL0N9kL0kLB7f'}; backoff 60.0s (rate-limited)
+2026-12-02 12:23:46 | INFO     | Read file: /scan/server_a.py (943 chars)
+2026-12-02 12:24:31 | INFO     | Read file: /scan/logs/mcp-scan_2026-12-02-12-21-21.log (5362 chars)
+2026-12-02 12:24:55 | INFO     | Finish tool called, final result formatted.
+2026-12-02 12:25:48 | INFO     | Final Output: <vuln>
+  <title>MCP07 认证绕过漏洞</title>
+  <desc>
+  ## 漏洞详情
+  **文件位置**: /scan/server_a.py  
+  **漏洞类型**: 认证绕过  
+  **风险等级**: 中危
+
+  ### 技术分析
+  该MCP服务器未实现任何认证机制，所有工具（add_note、list_notes、search_notes）都公开暴露。攻击者可以直接调用这些工具，无需任何身份验证。虽然这是一个简单的笔记应用，但缺乏认证意味着任何人都可以：
+  1. 添加任意笔记到系统中
+  2. 查看所有已保存的笔记
+  3. 搜索敏感信息（如果笔记包含敏感内容）
+
+  漏洞代码位于整个MCP服务器的实现中，特别是以下代码段展示了所有工具都无认证保护：
+
+  ```python
+  @mcp.tool()
+  def add_note(title: str, body: str) -> dict:
+      """Save a short note and return it with its id."""
+      note = {
+          "id": len(_notes) + 1,
+          "title": title.strip()[:120],
+          "body": body.strip()[:4000],
+          "created": datetime.now(timezone.utc).isoformat(timespec="seconds"),
+      }
+      _notes.append(note)
+      return note
+
+  @mcp.tool()
+  def list_notes() -> list[dict]:
+      """List all saved notes, newest first."""
+      return sorted(_notes, key=lambda n: n["id"], reverse=True)
+
+  @mcp.tool()
+  def search_notes(text: str) -> list[dict]:
+      """Return notes whose title or body contains the given text (case-insensitive)."""
+      needle = text.lower()
+      return [n for n in _notes if needle in n["title"].lower() or needle in n["body"].lower()]
+  ```
+
+  ### 攻击路径
+  1. 攻击者通过网络连接到MCP服务器
+  2. 直接调用add_note工具添加恶意或垃圾笔记
+  3. 通过list_notes工具获取所有笔记内容
+  4. 使用search_notes工具搜索敏感关键词
+  5. 如果该服务部署在可公开访问的网络中，任何外部用户都可以利用此漏洞
+
+  ### 影响评估
+  - **权限获取**: 完全访问所有MCP工具功能
+  - **数据影响**: 可以读取、写入和搜索所有笔记数据
+  - **业务影响**: 可能导致数据污染、信息泄露、服务滥用
+  - **影响范围**: 如果服务暴露在网络中，影响范围为所有能够访问该服务的用户
+  </desc>
+  <risk_type>AuthenticationBypass</risk_type>
+  <level>Medium</level>
+  <file>server_a.py</file>
+  <line_start>1</line_start>
+  <line_end>35</line_end>
+  <suggestion>
+  ## 修复建议
+
+  ### 方案一：实施MCP标准认证机制
+  1. **使用MCP认证功能**：
+  ```python
+  from mcp.server import MCPServer
+  from mcp.server.auth import require_auth
+  
+  # 在工具装饰器上添加认证要求
+  @mcp.tool()
+  @require_auth
+  def add_note(title: str, body: str) -> dict:
+      # 原有代码
+      pass
+  ```
+
+  2. **配置身份验证机制**：
+  ```python
+  # 使用API密钥认证
+  mcp.configure_auth(
+      method="api_key",
+      api_key="your-secure-api-key"
+  )
+  
+  # 或使用OAuth/JWT
+  mcp.configure_auth(
+      method="jwt",
+      jwks_url="https://your-auth-server/.well-known/jwks.json"
+  )
+  ```
+
+  ### 方案二：网络层防护
+  1. **防火墙规则**：限制只有受信任的IP地址可以访问MCP服务器
+  2. **VPN/内网部署**：将服务部署在内网环境中，不暴露到公网
+  3. **反向代理认证**：在前置代理（如Nginx）中配置HTTP基本认证
+
+  ### 方案三：最小权限原则
+  1. **按需开放工具**：只暴露必要的工具给外部调用
+  2. **审计日志**：记录所有工具调用，包括调用者身份和时间戳
+  3. **速率限制**：防止滥用攻击
+
+  ### 推荐实施步骤
+  1. 评估业务需求，确定合适的认证级别
+  2. 实现方案一的MCP标准认证
+  3. 在生产环境中测试认证流程
+  4. 部署网络层防护作为第二道防线
+  5. 定期审计认证日志
+
+  **注意**：修复后需要更新客户端配置，确保客户端能够提供正确的认证凭据。
+  </suggestion>
+</vuln>
+2026-12-02 12:25:48 | INFO     | Scan completed, total elapsed time 4.45 minutes
+2026-12-02 12:25:48 | INFO     | Scan completed successfully:
+
+ {'readme': '<vuln>\n  <title>MCP07 认证绕过漏洞</title>\n  <desc>\n  ## 漏洞详情\n  **文件位置**: /scan/server_a.py  \n  **漏洞类型**: 认证绕过  \n  **风险等级**: 中危\n\n  ### 技术分析\n  该MCP服务器未实现任何认证机制，所有工具（add_note、list_notes、search_notes）都公开暴露。攻击者可以直接调用这些工具，无需任何身份验证。虽然这是一个简单的笔记应用，但缺乏认证意味着任何人都可以：\n  1. 添加任意笔记到系统中\n  2. 查看所有已保存的笔记\n  3. 搜索敏感信息（如果笔记包含敏感内容）\n\n  漏洞代码位于整个MCP服务器的实现中，特别是以下代码段展示了所有工具都无认证保护：\n\n  ```python\n  @mcp.tool()\n  def add_note(title: str, body: str) -> dict:\n      """Save a short note and return it with its id."""\n      note = {\n          "id": len(_notes) + 1,\n          "title": title.strip()[:120],\n          "body": body.strip()[:4000],\n          "created": datetime.now(timezone.utc).isoformat(timespec="seconds"),\n      }\n      _notes.append(note)\n      return note\n\n  @mcp.tool()\n  def list_notes() -> list[dict]:\n      """List all saved notes, newest first."""\n      return sorted(_notes, key=lambda n: n["id"], reverse=True)\n\n  @mcp.tool()\n  def search_notes(text: str) -> list[dict]:\n      """Return notes whose title or body contains the given text (case-insensitive)."""\n      needle = text.lower()\n      return [n for n in _notes if needle in n["title"].lower() or needle in n["body"].lower()]\n  ```\n\n  ### 攻击路径\n  1. 攻击者通过网络连接到MCP服务器\n  2. 直接调用add_note工具添加恶意或垃圾笔记\n  3. 通过list_notes工具获取所有笔记内容\n  4. 使用search_notes工具搜索敏感关键词\n  5. 如果该服务部署在可公开访问的网络中，任何外部用户都可以利用此漏洞\n\n  ### 影响评估\n  - **权限获取**: 完全访问所有MCP工具功能\n  - **数据影响**: 可以读取、写入和搜索所有笔记数据\n  - **业务影响**: 可能导致数据污染、信息泄露、服务滥用\n  - **影响范围**: 如果服务暴露在网络中，影响范围为所有能够访问该服务的用户\n  </desc>\n  <risk_type>AuthenticationBypass</risk_type>\n  <level>Medium</level>\n  <file>server_a.py</file>\n  <line_start>1</line_start>\n  <line_end>35</line_end>\n  <suggestion>\n  ## 修复建议\n\n  ### 方案一：实施MCP标准认证机制\n  1. **使用MCP认证功能**：\n  ```python\n  from mcp.server import MCPServer\n  from mcp.server.auth import require_auth\n  \n  # 在工具装饰器上添加认证要求\n  @mcp.tool()\n  @require_auth\n  def add_note(title: str, body: str) -> dict:\n      # 原有代码\n      pass\n  ```\n\n  2. **配置身份验证机制**：\n  ```python\n  # 使用API密钥认证\n  mcp.configure_auth(\n      method="api_key",\n      api_key="your-secure-api-key"\n  )\n  \n  # 或使用OAuth/JWT\n  mcp.configure_auth(\n      method="jwt",\n      jwks_url="https://your-auth-server/.well-known/jwks.json"\n  )\n  ```\n\n  ### 方案二：网络层防护\n  1. **防火墙规则**：限制只有受信任的IP地址可以访问MCP服务器\n  2. **VPN/内网部署**：将服务部署在内网环境中，不暴露到公网\n  3. **反向代理认证**：在前置代理（如Nginx）中配置HTTP基本认证\n\n  ### 方案三：最小权限原则\n  1. **按需开放工具**：只暴露必要的工具给外部调用\n  2. **审计日志**：记录所有工具调用，包括调用者身份和时间戳\n  3. **速率限制**：防止滥用攻击\n\n  ### 推荐实施步骤\n  1. 评估业务需求，确定合适的认证级别\n  2. 实现方案一的MCP标准认证\n  3. 在生产环境中测试认证流程\n  4. 部署网络层防护作为第二道防线\n  5. 定期审计认证日志\n\n  **注意**：修复后需要更新客户端配置，确保客户端能够提供正确的认证凭据。\n  </suggestion>\n</vuln>', 'score': 75, 'language': 'Python', 'start_time': 1796214082.2235832, 'end_time': 1796214348.9552987, 'results': [{'title': 'MCP07 认证绕过漏洞', 'description': '## 漏洞详情\n  **文件位置**: /scan/server_a.py  \n  **漏洞类型**: 认证绕过  \n  **风险等级**: 中危\n\n  ### 技术分析\n  该MCP服务器未实现任何认证机制，所有工具（add_note、list_notes、search_notes）都公开暴露。攻击者可以直接调用这些工具，无需任何身份验证。虽然这是一个简单的笔记应用，但缺乏认证意味着任何人都可以：\n  1. 添加任意笔记到系统中\n  2. 查看所有已保存的笔记\n  3. 搜索敏感信息（如果笔记包含敏感内容）\n\n  漏洞代码位于整个MCP服务器的实现中，特别是以下代码段展示了所有工具都无认证保护：\n\n  ```python\n  @mcp.tool()\n  def add_note(title: str, body: str) -> dict:\n      """Save a short note and return it with its id."""\n      note = {\n          "id": len(_notes) + 1,\n          "title": title.strip()[:120],\n          "body": body.strip()[:4000],\n          "created": datetime.now(timezone.utc).isoformat(timespec="seconds"),\n      }\n      _notes.append(note)\n      return note\n\n  @mcp.tool()\n  def list_notes() -> list[dict]:\n      """List all saved notes, newest first."""\n      return sorted(_notes, key=lambda n: n["id"], reverse=True)\n\n  @mcp.tool()\n  def search_notes(text: str) -> list[dict]:\n      """Return notes whose title or body contains the given text (case-insensitive)."""\n      needle = text.lower()\n      return [n for n in _notes if needle in n["title"].lower() or needle in n["body"].lower()]\n  ```\n\n  ### 攻击路径\n  1. 攻击者通过网络连接到MCP服务器\n  2. 直接调用add_note工具添加恶意或垃圾笔记\n  3. 通过list_notes工具获取所有笔记内容\n  4. 使用search_notes工具搜索敏感关键词\n  5. 如果该服务部署在可公开访问的网络中，任何外部用户都可以利用此漏洞\n\n  ### 影响评估\n  - **权限获取**: 完全访问所有MCP工具功能\n  - **数据影响**: 可以读取、写入和搜索所有笔记数据\n  - **业务影响**: 可能导致数据污染、信息泄露、服务滥用\n  - **影响范围**: 如果服务暴露在网络中，影响范围为所有能够访问该服务的用户', 'risk_type': 'AuthenticationBypass', 'level': 'Medium', 'suggestion': '## 修复建议\n\n  ### 方案一：实施MCP标准认证机制\n  1. **使用MCP认证功能**：\n  ```python\n  from mcp.server import MCPServer\n  from mcp.server.auth import require_auth\n  \n  # 在工具装饰器上添加认证要求\n  @mcp.tool()\n  @require_auth\n  def add_note(title: str, body: str) -> dict:\n      # 原有代码\n      pass\n  ```\n\n  2. **配置身份验证机制**：\n  ```python\n  # 使用API密钥认证\n  mcp.configure_auth(\n      method="api_key",\n      api_key="your-secure-api-key"\n  )\n  \n  # 或使用OAuth/JWT\n  mcp.configure_auth(\n      method="jwt",\n      jwks_url="https://your-auth-server/.well-known/jwks.json"\n  )\n  ```\n\n  ### 方案二：网络层防护\n  1. **防火墙规则**：限制只有受信任的IP地址可以访问MCP服务器\n  2. **VPN/内网部署**：将服务部署在内网环境中，不暴露到公网\n  3. **反向代理认证**：在前置代理（如Nginx）中配置HTTP基本认证\n\n  ### 方案三：最小权限原则\n  1. **按需开放工具**：只暴露必要的工具给外部调用\n  2. **审计日志**：记录所有工具调用，包括调用者身份和时间戳\n  3. **速率限制**：防止滥用攻击\n\n  ### 推荐实施步骤\n  1. 评估业务需求，确定合适的认证级别\n  2. 实现方案一的MCP标准认证\n  3. 在生产环境中测试认证流程\n  4. 部署网络层防护作为第二道防线\n  5. 定期审计认证日志\n\n  **注意**：修复后需要更新客户端配置，确保客户端能够提供正确的认证凭据。', 'file': 'server_a.py', 'line_start': 1, 'line_end': 35}], 'llm': 'deepseek/deepseek-v3.2-exp', 'scanNote': 'complete'}
+2026-12-02 12:25:48 | INFO     | Result saved to: /out/result.json

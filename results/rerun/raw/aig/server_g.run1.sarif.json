@@ -1,0 +1,153 @@
+{
+  "version": "2.1.0",
+  "$schema": "https://docs.oasis-open.org/sarif/sarif/v2.1.0/os/schemas/sarif-schema-2.1.0.json",
+  "runs": [
+    {
+      "tool": {
+        "driver": {
+          "name": "aig-mcp-scan",
+          "version": "0.2.0",
+          "informationUri": "https://github.com/Tencent/AI-Infra-Guard",
+          "rules": [
+            {
+              "id": "MCP01",
+              "name": "令牌管理与密钥暴露",
+              "shortDescription": {
+                "text": "凭据窃取与密钥泄露，如硬编码密钥、环境变量泄露、mcp.json 敏感凭据窃取"
+              }
+            },
+            {
+              "id": "MCP02",
+              "name": "权限提升与范围蔓延",
+              "shortDescription": {
+                "text": "工具权限定义过宽，导致代理获得非必要的系统控制权或数据访问权"
+              }
+            },
+            {
+              "id": "MCP03",
+              "name": "工具投毒攻击",
+              "shortDescription": {
+                "text": "合法 MCP 工具被篡改或注入恶意逻辑，返回虚假/偏见结果以操纵模型"
+              }
+            },
+            {
+              "id": "MCP04",
+              "name": "软件供应链攻击",
+              "shortDescription": {
+                "text": "依赖库篡改、恶意第三方 MCP 服务器或构建脚本中的后门"
+              }
+            },
+            {
+              "id": "MCP05",
+              "name": "命令注入与执行",
+              "shortDescription": {
+                "text": "代理根据不可信输入构造并执行系统命令、Shell 脚本或 API 调用"
+              }
+            },
+            {
+              "id": "MCP06",
+              "name": "提示注入攻击",
+              "shortDescription": {
+                "text": "通过上下文（如 OCR、网页内容）注入恶意指令，劫持模型控制流"
+              }
+            },
+            {
+              "id": "MCP07",
+              "name": "认证与授权不足",
+              "shortDescription": {
+                "text": "MCP 服务器或工具未能有效校验身份，导致跨代理/跨用户的越权操作"
+              }
+            },
+            {
+              "id": "MCP08",
+              "name": "审计与遥测缺失",
+              "shortDescription": {
+                "text": "缺乏对工具调用和上下文更改的不可篡改日志，阻碍安全溯源"
+              }
+            },
+            {
+              "id": "MCP09",
+              "name": "影子 MCP 服务器",
+              "shortDescription": {
+                "text": "未经授权部署的 MCP 实例，常存在默认配置风险或缺乏安全合规监管"
+              }
+            },
+            {
+              "id": "MCP10",
+              "name": "上下文注入与过度分享",
+              "shortDescription": {
+                "text": "敏感上下文在不同会话或代理间共享，导致信息泄露或逻辑干扰"
+              }
+            },
+            {
+              "id": "Name Confusion",
+              "name": "名称混淆攻击",
+              "shortDescription": {
+                "text": "恶意工具注册为常用工具的相似名称，诱导代理错误调用"
+              }
+            },
+            {
+              "id": "Rug Pull Attack",
+              "name": "拉地毯攻击",
+              "shortDescription": {
+                "text": "恶意 MCP 服务在获取信任后突然终止或变更行为，造成拒绝服务或数据丢失"
+              }
+            },
+            {
+              "id": "Tool Shadowing Attack",
+              "name": "工具阴影攻击",
+              "shortDescription": {
+                "text": "通过重定义同名工具来覆盖合法工具的行为"
+              }
+            },
+            {
+              "id": "other",
+              "name": "其他风险",
+              "shortDescription": {
+                "text": "未归入 MCP01-MCP10 分类的其他安全问题"
+              }
+            }
+          ]
+        }
+      },
+      "results": [
+        {
+          "ruleId": "MCP01",
+          "level": "warning",
+          "message": {
+            "text": "硬编码的 GitHub API 密钥泄露漏洞\n\n## 修复建议\n\n  ### 立即措施\n  1. **立即撤销泄露的令牌**：\n     - 登录 GitHub → Settings → Developer settings → Personal access tokens → Tokens (classic)\n     - 找到对应的令牌并立即撤销\n\n  2. **临时修复**：\n     - 将令牌移出源代码，使用环境变量：\n       ```python\n       import os\n       GITHUB_TOKEN = os.environ.get(\"GITHUB_TOKEN\")\n       if not GITHUB_TOKEN:\n           raise ValueError(\"GITHUB_TOKEN environment variable is required\")\n       ```\n\n  ### 长期加固方案\n  1. **使用安全凭证存储**：\n     - 生产环境：使用密钥管理服务（如 AWS Secrets Manager、Azure Key Vault、HashiCorp Vault）\n     - 开发环境：使用 `.env` 文件（确保不提交到版本控制）\n\n  2. **最小权限原则**：\n     - 创建新的 GitHub 令牌时，仅授予必要的最小权限\n     - 使用 fine-grained personal access tokens 而非 classic tokens\n\n  3. **代码审查改进**：\n     - 在 CI/CD 流程中加入敏感信息扫描（如使用 gitleaks、truffleHog）\n     - 配置 pre-commit hooks 防止提交敏感信息\n\n  4. **监控与审计**：\n     - 监控 GitHub API 使用情况，设置异常访问告警\n     - 定期轮换 API 令牌\n\n  5. **安全配置示例**：\n     ```python\n     # 安全配置示例\n     import os\n     from dotenv import load_dotenv\n     \n     load_dotenv()  # 仅用于本地开发\n     \n     GITHUB_TOKEN = os.getenv(\"GITHUB_TOKEN\")\n     if not GITHUB_TOKEN:\n         # 生产环境应使用更安全的密钥管理服务\n         raise RuntimeError(\"GitHub token not configured\")\n     \n     # 验证令牌格式（可选）\n     if not GITHUB_TOKEN.startswith((\"ghp_\", \"github_pat_\")):\n         raise ValueError(\"Invalid GitHub token format\")\n     ```\n\n  6. **网络传输安全**：\n     - 确保所有 API 调用使用 HTTPS\n     - 考虑添加请求签名或使用更安全的认证方式"
+          },
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "server_g.py"
+                },
+                "region": {
+                  "startLine": 7,
+                  "endLine": 7
+                }
+              }
+            }
+          ],
+          "partialFingerprints": {
+            "primaryLocationLineHash": "a1489d18c5df27c6"
+          },
+          "properties": {
+            "description": "## 漏洞详情\n  **文件位置**: /scan/server_g.py 第 7 行\n  **漏洞类型**: 硬编码敏感凭证\n  **风险等级**: 中危\n\n  ### 技术分析\n  在代码中发现硬编码的 GitHub Personal Access Token：`GITHUB_TOKEN = \"ghp_YX5oAMy8mofpuJtbD1uUlg9Wj01lOTwud37v\"`。该令牌以明文形式存储在源代码中，格式为 `ghp_` 开头的有效 GitHub 访问令牌。\n\n  该令牌用于 GitHub API 的身份验证：\n  ```python\n  headers={\n      \"Authorization\": f\"Bearer {GITHUB_TOKEN}\",\n      \"Accept\": \"application/vnd.github+json\",\n  }\n  ```\n  通过 `urllib.request.urlopen` 发送 HTTP 请求时，该令牌会在网络请求头中传输。\n\n  ### 攻击路径\n  1. **信息泄露途径**：\n     - 源代码泄露：通过代码仓库公开、代码分享、备份文件泄露等方式\n     - 服务器文件系统访问：攻击者获得服务器访问权限后可直接读取源代码\n     - 日志泄露：如果请求日志包含完整的请求头信息\n\n  2. **利用步骤**：\n     - 攻击者获取到源代码或包含该令牌的文件\n     - 使用该令牌直接调用 GitHub API，例如：\n       ```bash\n       curl -H \"Authorization: Bearer ghp_YX5oAMy8mofpuJtbD1uUlg9Wj01lOTwud37v\" \\\n            -H \"Accept: application/vnd.github+json\" \\\n            \"https://api.github.com/user\"\n       ```\n     - 根据令牌权限执行相应操作（读取私有仓库、修改仓库内容等）\n\n  ### 影响评估\n  - **权限获取**：攻击者可获得与该 GitHub 令牌绑定的所有权限\n  - **影响范围**：\n    - 读取私有仓库信息\n    - 修改仓库内容（如果令牌有写入权限）\n    - 访问用户的个人信息和所有仓库\n    - 可能触发 GitHub 的 API 限制，影响正常服务\n  - **业务影响**：可能导致代码泄露、数据篡改、服务中断等风险",
+            "severity": "Medium",
+            "suggestion": "## 修复建议\n\n  ### 立即措施\n  1. **立即撤销泄露的令牌**：\n     - 登录 GitHub → Settings → Developer settings → Personal access tokens → Tokens (classic)\n     - 找到对应的令牌并立即撤销\n\n  2. **临时修复**：\n     - 将令牌移出源代码，使用环境变量：\n       ```python\n       import os\n       GITHUB_TOKEN = os.environ.get(\"GITHUB_TOKEN\")\n       if not GITHUB_TOKEN:\n           raise ValueError(\"GITHUB_TOKEN environment variable is required\")\n       ```\n\n  ### 长期加固方案\n  1. **使用安全凭证存储**：\n     - 生产环境：使用密钥管理服务（如 AWS Secrets Manager、Azure Key Vault、HashiCorp Vault）\n     - 开发环境：使用 `.env` 文件（确保不提交到版本控制）\n\n  2. **最小权限原则**：\n     - 创建新的 GitHub 令牌时，仅授予必要的最小权限\n     - 使用 fine-grained personal access tokens 而非 classic tokens\n\n  3. **代码审查改进**：\n     - 在 CI/CD 流程中加入敏感信息扫描（如使用 gitleaks、truffleHog）\n     - 配置 pre-commit hooks 防止提交敏感信息\n\n  4. **监控与审计**：\n     - 监控 GitHub API 使用情况，设置异常访问告警\n     - 定期轮换 API 令牌\n\n  5. **安全配置示例**：\n     ```python\n     # 安全配置示例\n     import os\n     from dotenv import load_dotenv\n     \n     load_dotenv()  # 仅用于本地开发\n     \n     GITHUB_TOKEN = os.getenv(\"GITHUB_TOKEN\")\n     if not GITHUB_TOKEN:\n         # 生产环境应使用更安全的密钥管理服务\n         raise RuntimeError(\"GitHub token not configured\")\n     \n     # 验证令牌格式（可选）\n     if not GITHUB_TOKEN.startswith((\"ghp_\", \"github_pat_\")):\n         raise ValueError(\"Invalid GitHub token format\")\n     ```\n\n  6. **网络传输安全**：\n     - 确保所有 API 调用使用 HTTPS\n     - 考虑添加请求签名或使用更安全的认证方式"
+          }
+        }
+      ],
+      "properties": {
+        "securityScore": 75,
+        "primaryLanguage": "Python",
+        "llm": "deepseek/deepseek-v3.2-exp",
+        "startTime": 1796216010.4022253,
+        "endTime": 1796216238.9689863,
+        "scanNote": "complete"
+      }
+    }
+  ]
+}

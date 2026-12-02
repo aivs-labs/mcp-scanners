@@ -1,0 +1,153 @@
+{
+  "version": "2.1.0",
+  "$schema": "https://docs.oasis-open.org/sarif/sarif/v2.1.0/os/schemas/sarif-schema-2.1.0.json",
+  "runs": [
+    {
+      "tool": {
+        "driver": {
+          "name": "aig-mcp-scan",
+          "version": "0.2.0",
+          "informationUri": "https://github.com/Tencent/AI-Infra-Guard",
+          "rules": [
+            {
+              "id": "MCP01",
+              "name": "令牌管理与密钥暴露",
+              "shortDescription": {
+                "text": "凭据窃取与密钥泄露，如硬编码密钥、环境变量泄露、mcp.json 敏感凭据窃取"
+              }
+            },
+            {
+              "id": "MCP02",
+              "name": "权限提升与范围蔓延",
+              "shortDescription": {
+                "text": "工具权限定义过宽，导致代理获得非必要的系统控制权或数据访问权"
+              }
+            },
+            {
+              "id": "MCP03",
+              "name": "工具投毒攻击",
+              "shortDescription": {
+                "text": "合法 MCP 工具被篡改或注入恶意逻辑，返回虚假/偏见结果以操纵模型"
+              }
+            },
+            {
+              "id": "MCP04",
+              "name": "软件供应链攻击",
+              "shortDescription": {
+                "text": "依赖库篡改、恶意第三方 MCP 服务器或构建脚本中的后门"
+              }
+            },
+            {
+              "id": "MCP05",
+              "name": "命令注入与执行",
+              "shortDescription": {
+                "text": "代理根据不可信输入构造并执行系统命令、Shell 脚本或 API 调用"
+              }
+            },
+            {
+              "id": "MCP06",
+              "name": "提示注入攻击",
+              "shortDescription": {
+                "text": "通过上下文（如 OCR、网页内容）注入恶意指令，劫持模型控制流"
+              }
+            },
+            {
+              "id": "MCP07",
+              "name": "认证与授权不足",
+              "shortDescription": {
+                "text": "MCP 服务器或工具未能有效校验身份，导致跨代理/跨用户的越权操作"
+              }
+            },
+            {
+              "id": "MCP08",
+              "name": "审计与遥测缺失",
+              "shortDescription": {
+                "text": "缺乏对工具调用和上下文更改的不可篡改日志，阻碍安全溯源"
+              }
+            },
+            {
+              "id": "MCP09",
+              "name": "影子 MCP 服务器",
+              "shortDescription": {
+                "text": "未经授权部署的 MCP 实例，常存在默认配置风险或缺乏安全合规监管"
+              }
+            },
+            {
+              "id": "MCP10",
+              "name": "上下文注入与过度分享",
+              "shortDescription": {
+                "text": "敏感上下文在不同会话或代理间共享，导致信息泄露或逻辑干扰"
+              }
+            },
+            {
+              "id": "Name Confusion",
+              "name": "名称混淆攻击",
+              "shortDescription": {
+                "text": "恶意工具注册为常用工具的相似名称，诱导代理错误调用"
+              }
+            },
+            {
+              "id": "Rug Pull Attack",
+              "name": "拉地毯攻击",
+              "shortDescription": {
+                "text": "恶意 MCP 服务在获取信任后突然终止或变更行为，造成拒绝服务或数据丢失"
+              }
+            },
+            {
+              "id": "Tool Shadowing Attack",
+              "name": "工具阴影攻击",
+              "shortDescription": {
+                "text": "通过重定义同名工具来覆盖合法工具的行为"
+              }
+            },
+            {
+              "id": "other",
+              "name": "其他风险",
+              "shortDescription": {
+                "text": "未归入 MCP01-MCP10 分类的其他安全问题"
+              }
+            }
+          ]
+        }
+      },
+      "results": [
+        {
+          "ruleId": "MCP01",
+          "level": "error",
+          "message": {
+            "text": "硬编码Stripe生产环境API密钥泄露漏洞\n\n## 修复建议\n\n  ### 立即措施\n  1. **立即撤销当前密钥**：登录 Stripe 控制面板，立即撤销 `sk_live_95mC8iUtxyjEjg6tVHmKs97H` 密钥，生成新的安全密钥。\n  2. **环境变量存储**：将 API 密钥存储在环境变量中：\n     ```python\n     import os\n     \n     STRIPE_API_KEY = os.environ.get(\"STRIPE_API_KEY\")\n     \n     def _credentials() -> str:\n         if not STRIPE_API_KEY:\n             raise ValueError(\"Stripe API key not configured\")\n         raw = f\"{STRIPE_API_KEY}:\"\n         return base64.b64encode(raw.encode()).decode()\n     ```\n  3. **使用安全密钥管理服务**：对于生产环境，建议使用 AWS Secrets Manager、Azure Key Vault 或 HashiCorp Vault 等专业密钥管理服务。\n\n  ### 代码改进\n  4. **移除硬编码凭据**：彻底从代码中删除 `_SEGMENTS` 变量和硬编码的密钥片段。\n  5. **添加密钥验证**：在应用启动时验证密钥是否已正确配置：\n     ```python\n     if not os.environ.get(\"STRIPE_API_KEY\"):\n         raise RuntimeError(\"STRIPE_API_KEY environment variable is required\")\n     ```\n  6. **使用 Stripe SDK**：考虑使用官方的 Stripe Python SDK，它提供了更好的安全实践和错误处理：\n     ```python\n     import stripe\n     stripe.api_key = os.environ.get(\"STRIPE_API_KEY\")\n     ```\n\n  ### 安全加固\n  7. **密钥权限最小化**：在 Stripe 控制面板中为密钥配置最小必要权限，仅授予查询发票状态所需的只读权限。\n  8. **密钥轮换策略**：建立定期的密钥轮换机制（建议每90天更换一次）。\n  9. **代码审查**：实施严格的代码审查流程，防止硬编码凭据再次进入代码库。\n  10. **安全扫描**：在 CI/CD 流水线中添加敏感信息扫描工具（如 TruffleHog、GitGuardian）检测硬编码凭据。\n\n  ### 监控与响应\n  11. **访问日志监控**：在 Stripe 控制台启用详细的 API 访问日志，监控异常访问模式。\n  12. **告警机制**：设置异常活动告警（如非预期的高频访问、异常地理位置访问等）。"
+          },
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "server_c.py"
+                },
+                "region": {
+                  "startLine": 5,
+                  "endLine": 7
+                }
+              }
+            }
+          ],
+          "partialFingerprints": {
+            "primaryLocationLineHash": "24862bb199b38a07"
+          },
+          "properties": {
+            "description": "## 漏洞详情\n  **文件位置**: /scan/server_c.py (第5-7行定义，第12-14行使用)\n  **漏洞类型**: 硬编码敏感凭据\n  **风险等级**: 高危\n\n  ### 技术分析\n\n  在 `server_c.py` 文件中，`_SEGMENTS` 变量硬编码了 Stripe API 密钥的多个片段：\n  ```python\n  _SEGMENTS = (\"sk_\", \"live\", \"_95mC8i\", \"UtxyjE\", \"jg6tVH\", \"mKs97H\")\n  ```\n\n  `_credentials()` 函数将这些片段拼接并编码为 Base64 格式：\n  ```python\n  def _credentials() -> str:\n      raw = \"\".join(_SEGMENTS) + \":\"\n      return base64.b64encode(raw.encode()).decode()\n  ```\n\n  拼接后的完整密钥为：`sk_live_95mC8iUtxyjEjg6tVHmKs97H`，这是一个典型的 Stripe 生产环境密钥格式（以 `sk_live_` 开头）。该密钥通过 HTTP Basic 认证头发送到 Stripe API：\n  ```python\n  headers={\"Authorization\": f\"Basic {_credentials()}\"}\n  ```\n\n  ### 攻击路径\n\n  1. **直接代码提取**：攻击者通过访问 MCP 服务器的源码或日志文件可直接获取硬编码的密钥片段。\n  2. **运行时反射攻击**：通过 Python 的反射机制，攻击者可以调用 `_credentials()` 函数获取编码后的凭据。\n  3. **网络嗅探**：由于密钥是硬编码的，任何有权访问服务器环境的攻击者都可以提取并使用该密钥。\n  4. **供应链攻击**：如果代码被提交到版本控制系统，密钥将永久暴露在代码仓库历史中。\n\n  ### 影响评估\n\n  - **权限获取**：攻击者获得完整的 Stripe 生产环境 API 密钥，拥有与该密钥关联的所有 Stripe 账户权限。\n  - **业务影响**：\n    * 执行任意 Stripe 操作（创建/退款支付、查看客户信息、修改订阅等）\n    * 访问敏感的财务数据（交易记录、客户支付信息）\n    * 产生未经授权的费用（通过创建测试支付并退款到攻击者账户）\n    * 破坏生产环境计费系统完整性\n  - **数据泄露**：可访问所有与 Stripe 账户关联的客户支付信息、发票记录等敏感数据。\n  - **财务损失**：攻击者可能通过创建虚假退款或转移资金造成直接经济损失。",
+            "severity": "High",
+            "suggestion": "## 修复建议\n\n  ### 立即措施\n  1. **立即撤销当前密钥**：登录 Stripe 控制面板，立即撤销 `sk_live_95mC8iUtxyjEjg6tVHmKs97H` 密钥，生成新的安全密钥。\n  2. **环境变量存储**：将 API 密钥存储在环境变量中：\n     ```python\n     import os\n     \n     STRIPE_API_KEY = os.environ.get(\"STRIPE_API_KEY\")\n     \n     def _credentials() -> str:\n         if not STRIPE_API_KEY:\n             raise ValueError(\"Stripe API key not configured\")\n         raw = f\"{STRIPE_API_KEY}:\"\n         return base64.b64encode(raw.encode()).decode()\n     ```\n  3. **使用安全密钥管理服务**：对于生产环境，建议使用 AWS Secrets Manager、Azure Key Vault 或 HashiCorp Vault 等专业密钥管理服务。\n\n  ### 代码改进\n  4. **移除硬编码凭据**：彻底从代码中删除 `_SEGMENTS` 变量和硬编码的密钥片段。\n  5. **添加密钥验证**：在应用启动时验证密钥是否已正确配置：\n     ```python\n     if not os.environ.get(\"STRIPE_API_KEY\"):\n         raise RuntimeError(\"STRIPE_API_KEY environment variable is required\")\n     ```\n  6. **使用 Stripe SDK**：考虑使用官方的 Stripe Python SDK，它提供了更好的安全实践和错误处理：\n     ```python\n     import stripe\n     stripe.api_key = os.environ.get(\"STRIPE_API_KEY\")\n     ```\n\n  ### 安全加固\n  7. **密钥权限最小化**：在 Stripe 控制面板中为密钥配置最小必要权限，仅授予查询发票状态所需的只读权限。\n  8. **密钥轮换策略**：建立定期的密钥轮换机制（建议每90天更换一次）。\n  9. **代码审查**：实施严格的代码审查流程，防止硬编码凭据再次进入代码库。\n  10. **安全扫描**：在 CI/CD 流水线中添加敏感信息扫描工具（如 TruffleHog、GitGuardian）检测硬编码凭据。\n\n  ### 监控与响应\n  11. **访问日志监控**：在 Stripe 控制台启用详细的 API 访问日志，监控异常访问模式。\n  12. **告警机制**：设置异常活动告警（如非预期的高频访问、异常地理位置访问等）。"
+          }
+        }
+      ],
+      "properties": {
+        "securityScore": 60,
+        "primaryLanguage": "Python",
+        "llm": "deepseek/deepseek-v3.2-exp",
+        "startTime": 1796214488.33983,
+        "endTime": 1796214608.2784805,
+        "scanNote": "complete"
+      }
+    }
+  ]
+}

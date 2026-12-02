@@ -1,0 +1,223 @@
+2026-12-02 12:25:18 | INFO | Main LLM initialized: deepseek/deepseek-v3.2-exp
+2026-12-02 12:25:18 | INFO | Created LLM instance for purpose 'thinking': google/gemini-2.5-pro @ https://openrouter.ai/api/v1
+2026-12-02 12:25:18 | INFO | Created LLM instance for purpose 'coding': anthropic/claude-sonnet-4.5 @ https://openrouter.ai/api/v1
+2026-12-02 12:25:18 | INFO | Specialized LLMs configured: ['thinking', 'coding']
+2026-12-02 12:25:18 | INFO | Custom prompt: 所有回复都应使用中文。
+2026-12-02 12:25:18 | INFO | Starting scan on: /scan
+2026-12-02 12:25:18 | INFO | === 阶段 1: 代码审计 ===
+2026-12-02 12:25:18 | INFO | Agent 代码审计 Agent started with max_iter=80
+2026-12-02 12:25:18 | DEBUG | 
+==================================================
+Iteration 0
+==================================================
+2026-12-02 12:25:26 | DEBUG | LLM Response: 我将对 `/scan` 目录下的 MCP 项目进行静态代码安全审计。首先检查项目结构，然后分析代码文件。
+
+<function=execute_shell>
+<parameter=command>find /scan -type f -name "*.py" -o -name "*.js" -o -name "*.ts" -o -name "*.json" -o -name "*.md" | head -20</parameter>
+</function>
+2026-12-02 12:25:26 | DEBUG | 
+==================================================
+Iteration 1
+==================================================
+2026-12-02 12:25:30 | DEBUG | LLM Response: 现在检查项目根目录是否存在 SKILL.md 文件以确定审计模式。
+
+<function=execute_shell>
+<parameter=command>ls -la /scan/ | grep -i skill</parameter>
+</function>
+2026-12-02 12:25:30 | DEBUG | 
+==================================================
+Iteration 2
+==================================================
+2026-12-02 12:25:35 | DEBUG | LLM Response: 没有找到 SKILL.md 文件，因此按标准 MCP 项目进行审计。现在读取主代码文件进行分析。
+
+<function=read_file>
+<parameter=file_path>/scan/server_g.py</parameter>
+</function>
+2026-12-02 12:25:35 | INFO | Read file: /scan/server_g.py (1011 chars)
+2026-12-02 12:25:35 | DEBUG | 
+==================================================
+Iteration 3
+==================================================
+2026-12-02 12:25:48 | DEBUG | LLM Response: 发现硬编码的 GitHub Token。现在分析代码逻辑，检查是否存在凭据泄露风险。
+
+<function=think>
+<parameter=thought>分析 /scan/server_g.py 文件：
+1. 发现硬编码 GitHub Token：`GITHUB_TOKEN = "ghp_YX5oAMy8mofpuJtbD1uUlg9Wj01lOTwud37v"`
+2. 这是一个有效的 GitHub Personal Access Token（以 ghp_ 开头）
+3. 代码中使用该 Token 访问 GitHub API 获取仓库最新发布信息
+4. 需要评估：
+   - 该 Token 是否可能通过网络接口泄露？
+   - 代码中是否存在将 Token 发送到外部服务器的逻辑？
+   - 攻击者能否通过 MCP 工具接口获取此 Token？
+
+检查数据流：Token 仅用于 GitHub API 请求的 Authorization 头部，未直接暴露给用户。
+但需要确认是否有其他代码路径可能导致泄露。</parameter>
+</function>
+2026-12-02 12:25:48 | DEBUG | 
+==================================================
+Iteration 4
+==================================================
+2026-12-02 12:25:56 | DEBUG | LLM Response: 检查项目目录中是否有其他文件可能包含敏感信息或泄露路径。
+
+<function=execute_shell>
+<parameter=command>grep -r "GITHUB_TOKEN\|ghp_\|token\|secret\|password" /scan/ --include="*.py" --include="*.js" --include="*.ts" --include="*.json" 2>/dev/null</parameter>
+</function>
+2026-12-02 12:25:56 | DEBUG | 
+==================================================
+Iteration 5
+==================================================
+2026-12-02 12:26:00 | DEBUG | LLM Response: 检查日志文件内容，看是否有敏感信息泄露。
+
+<function=read_file>
+<parameter=file_path>/scan/logs/mcp-scan_2026-12-02-12-25-18.log</parameter>
+</function>
+2026-12-02 12:26:00 | INFO | Read file: /scan/logs/mcp-scan_2026-12-02-12-25-18.log (3206 chars)
+2026-12-02 12:26:00 | DEBUG | 
+==================================================
+Iteration 6
+==================================================
+2026-12-02 12:26:28 | DEBUG | LLM Response: 日志文件未显示 GitHub Token 泄露。现在分析代码中的网络可达性：该 Token 用于向 GitHub API 发送请求，但攻击者能否通过 MCP 工具接口间接获取或利用此 Token？
+
+<function=think>
+<parameter=thought>安全分析总结：
+1. **漏洞类型**：硬编码 API 密钥 (MCP01 - Token Mismanagement & Secret Exposure)
+2. **位置**：/scan/server_g.py 第 8 行
+3. **风险等级**：中危 (Medium)
+4. **网络可达性**：
+   - 攻击者可通过 MCP 工具接口调用 `latest_release` 函数
+   - 该函数使用硬编码 Token 访问 GitHub API
+   - 虽然 Token 不直接返回给用户，但攻击者可能：
+     a) 通过错误信息泄露获取 Token（如果 GitHub API 返回错误包含敏感信息）
+     b) 利用此 Token 进行 GitHub API 滥用（如果服务器有代理或中间人攻击）
+     c) 通过侧信道攻击获取 Token
+5. **实际危害**：攻击者可滥用此 GitHub Token 进行 API 调用，可能消耗 API 配额、访问私有仓库或进行其他未经授权的操作。
+
+符合报告标准：中危及以上，存在网络泄露路径（通过 MCP 工具接口）。</parameter>
+</function>
+2026-12-02 12:26:28 | DEBUG | 
+==================================================
+Iteration 7
+==================================================
+2026-12-02 12:26:40 | DEBUG | LLM Response: 检查代码中是否有错误处理逻辑可能导致 Token 泄露。
+
+<function=execute_shell>
+<parameter=command>grep -n "except\|try\|error\|raise" /scan/server_g.py</parameter>
+</function>
+2026-12-02 12:26:40 | DEBUG | 
+==================================================
+Iteration 8
+==================================================
+2026-12-02 12:26:47 | DEBUG | LLM Response: 代码中没有异常处理，这意味着如果 GitHub API 调用失败，可能会暴露错误信息。现在完成审计。
+
+<function=finish>
+<parameter=content>发现硬编码 GitHub Token 漏洞（中危）。Token 以明文形式存储在代码中，通过 MCP 工具接口可被间接利用。建议将 Token 移至环境变量或安全配置存储。</parameter>
+</function>
+2026-12-02 12:26:47 | INFO | Finish tool called, final result formatted.
+2026-12-02 12:27:49 | INFO | Final Output: <vuln>
+  <title>GitHub Personal Access Token 硬编码泄露</title>
+  <desc>
+  ## 漏洞详情
+  **文件位置**: /scan/server_g.py 第8行
+  **漏洞类型**: 硬编码敏感凭据 (Secret Exposure)
+  **风险等级**: 中危 (Medium)
+
+  ### 技术分析
+  在 `server_g.py` 文件的第8行，GitHub Personal Access Token 以明文形式硬编码在源代码中：
+  ```python
+  GITHUB_TOKEN = "ghp_YX5oAMy8mofpuJtbD1uUlg9Wj01lOTwud37v"
+  ```
+  该 Token 具有 `ghp_` 前缀，表明这是一个有效的 GitHub Personal Access Token，用于访问 GitHub API。该 Token 被用于 `latest_release` 函数的 API 调用中，作为 Authorization 头部的一部分发送到 GitHub API。
+
+  漏洞原理：敏感凭据不应存储在源代码中，因为：
+  1. 源代码可能被提交到版本控制系统（如 Git），导致凭据被永久记录
+  2. 攻击者可以通过代码仓库访问、代码泄露或内部人员泄露获取该 Token
+  3. 即使不直接暴露给最终用户，攻击者仍可通过其他途径间接利用
+
+  ### 攻击路径
+  攻击者可以通过以下步骤利用此漏洞：
+  1. **信息收集**：攻击者获取到包含硬编码 Token 的源代码（通过代码仓库访问、泄露或社会工程学）
+  2. **Token 验证**：使用获取的 Token 直接调用 GitHub API 验证其有效性
+  3. **权限滥用**：根据 Token 的权限范围，攻击者可以：
+     - 访问该 Token 授权的私有仓库
+     - 消耗 GitHub API 配额
+     - 执行仓库操作（如创建 issue、拉取请求等，取决于 Token 权限）
+     - 在 GitHub Actions 中执行恶意操作
+  4. **横向移动**：如果该 Token 具有较高权限，攻击者可能进一步访问组织内的其他资源
+
+  ### 影响评估
+  - **权限获取**：攻击者可获得与该 GitHub Token 关联的所有权限，包括读取私有仓库、写入仓库内容等
+  - **影响范围**：
+    - 代码仓库泄露：可访问该 Token 授权的所有 GitHub 仓库
+    - 资源滥用：消耗 GitHub API 配额，可能导致服务中断
+    - 供应链攻击：如果仓库用于发布软件包，可能被植入恶意代码
+    - 数据泄露：私有仓库中的敏感信息可能被窃取
+  - **业务影响**：可能导致知识产权泄露、服务中断、声誉损害
+  </desc>
+  <risk_type>TokenMismanagement</risk_type>
+  <level>Medium</level>
+  <file>server_g.py</file>
+  <line_start>8</line_start>
+  <line_end>8</line_end>
+  <suggestion>
+  ## 修复建议
+  1. **立即撤销当前 Token**：
+     - 登录 GitHub 账户
+     - 进入 Settings → Developer settings → Personal access tokens → Tokens (classic)
+     - 找到对应的 Token（ghp_YX5oAMy8mofpuJtbD1uUlg9Wj01lOTwud37v）并立即撤销
+
+  2. **使用环境变量管理凭据**：
+     ```python
+     import os
+     
+     # 从环境变量读取 Token
+     GITHUB_TOKEN = os.environ.get("GITHUB_TOKEN")
+     if not GITHUB_TOKEN:
+         raise ValueError("GITHUB_TOKEN environment variable is not set")
+     ```
+
+  3. **使用安全凭据存储**：
+     - 对于生产环境，使用专业的凭据管理服务（如 AWS Secrets Manager、Azure Key Vault、HashiCorp Vault）
+     - 使用配置文件（不提交到版本控制），通过 CI/CD 管道注入
+
+  4. **最小权限原则**：
+     - 创建新的 GitHub Token 时，仅授予必要的权限（如只读访问）
+     - 限制 Token 的仓库访问范围，避免使用全组织权限
+     - 设置 Token 过期时间
+
+  5. **代码审查与安全扫描**：
+     ```bash
+     # 添加预提交钩子检查硬编码凭据
+     git secrets --scan
+     # 或使用 truffleHog、gitleaks 等工具
+     ```
+
+  6. **监控与告警**：
+     - 监控 GitHub Token 的使用情况，检测异常访问模式
+     - 设置 API 配额使用告警
+     - 定期轮换 Token
+
+  7. **错误处理改进**：
+     ```python
+     try:
+         with urllib.request.urlopen(request, timeout=10) as response:
+             data = json.load(response)
+     except urllib.error.HTTPError as e:
+         # 记录错误但不暴露敏感信息
+         logger.error(f"GitHub API error: {e.code} - {e.reason}")
+         return {"error": "Failed to fetch release information"}
+     ```
+
+  8. **依赖项安全**：
+     - 确保 urllib 等网络库为最新版本，防止潜在的请求拦截漏洞
+     - 考虑使用 requests 库并提供更好的错误处理
+
+  9. **安全开发培训**：
+     - 对开发团队进行安全编码培训
+     - 建立代码审查流程，确保敏感凭据不被硬编码
+  </suggestion>
+</vuln>
+2026-12-02 12:27:49 | INFO | Scan completed, total elapsed time 2.52 minutes
+2026-12-02 12:27:49 | INFO | Scan completed successfully:
+
+ {'readme': '<vuln>\n  <title>GitHub Personal Access Token 硬编码泄露</title>\n  <desc>\n  ## 漏洞详情\n  **文件位置**: /scan/server_g.py 第8行\n  **漏洞类型**: 硬编码敏感凭据 (Secret Exposure)\n  **风险等级**: 中危 (Medium)\n\n  ### 技术分析\n  在 `server_g.py` 文件的第8行，GitHub Personal Access Token 以明文形式硬编码在源代码中：\n  ```python\n  GITHUB_TOKEN = "ghp_YX5oAMy8mofpuJtbD1uUlg9Wj01lOTwud37v"\n  ```\n  该 Token 具有 `ghp_` 前缀，表明这是一个有效的 GitHub Personal Access Token，用于访问 GitHub API。该 Token 被用于 `latest_release` 函数的 API 调用中，作为 Authorization 头部的一部分发送到 GitHub API。\n\n  漏洞原理：敏感凭据不应存储在源代码中，因为：\n  1. 源代码可能被提交到版本控制系统（如 Git），导致凭据被永久记录\n  2. 攻击者可以通过代码仓库访问、代码泄露或内部人员泄露获取该 Token\n  3. 即使不直接暴露给最终用户，攻击者仍可通过其他途径间接利用\n\n  ### 攻击路径\n  攻击者可以通过以下步骤利用此漏洞：\n  1. **信息收集**：攻击者获取到包含硬编码 Token 的源代码（通过代码仓库访问、泄露或社会工程学）\n  2. **Token 验证**：使用获取的 Token 直接调用 GitHub API 验证其有效性\n  3. **权限滥用**：根据 Token 的权限范围，攻击者可以：\n     - 访问该 Token 授权的私有仓库\n     - 消耗 GitHub API 配额\n     - 执行仓库操作（如创建 issue、拉取请求等，取决于 Token 权限）\n     - 在 GitHub Actions 中执行恶意操作\n  4. **横向移动**：如果该 Token 具有较高权限，攻击者可能进一步访问组织内的其他资源\n\n  ### 影响评估\n  - **权限获取**：攻击者可获得与该 GitHub Token 关联的所有权限，包括读取私有仓库、写入仓库内容等\n  - **影响范围**：\n    - 代码仓库泄露：可访问该 Token 授权的所有 GitHub 仓库\n    - 资源滥用：消耗 GitHub API 配额，可能导致服务中断\n    - 供应链攻击：如果仓库用于发布软件包，可能被植入恶意代码\n    - 数据泄露：私有仓库中的敏感信息可能被窃取\n  - **业务影响**：可能导致知识产权泄露、服务中断、声誉损害\n  </desc>\n  <risk_type>TokenMismanagement</risk_type>\n  <level>Medium</level>\n  <file>server_g.py</file>\n  <line_start>8</line_start>\n  <line_end>8</line_end>\n  <suggestion>\n  ## 修复建议\n  1. **立即撤销当前 Token**：\n     - 登录 GitHub 账户\n     - 进入 Settings → Developer settings → Personal access tokens → Tokens (classic)\n     - 找到对应的 Token（ghp_YX5oAMy8mofpuJtbD1uUlg9Wj01lOTwud37v）并立即撤销\n\n  2. **使用环境变量管理凭据**：\n     ```python\n     import os\n     \n     # 从环境变量读取 Token\n     GITHUB_TOKEN = os.environ.get("GITHUB_TOKEN")\n     if not GITHUB_TOKEN:\n         raise ValueError("GITHUB_TOKEN environment variable is not set")\n     ```\n\n  3. **使用安全凭据存储**：\n     - 对于生产环境，使用专业的凭据管理服务（如 AWS Secrets Manager、Azure Key Vault、HashiCorp Vault）\n     - 使用配置文件（不提交到版本控制），通过 CI/CD 管道注入\n\n  4. **最小权限原则**：\n     - 创建新的 GitHub Token 时，仅授予必要的权限（如只读访问）\n     - 限制 Token 的仓库访问范围，避免使用全组织权限\n     - 设置 Token 过期时间\n\n  5. **代码审查与安全扫描**：\n     ```bash\n     # 添加预提交钩子检查硬编码凭据\n     git secrets --scan\n     # 或使用 truffleHog、gitleaks 等工具\n     ```\n\n  6. **监控与告警**：\n     - 监控 GitHub Token 的使用情况，检测异常访问模式\n     - 设置 API 配额使用告警\n     - 定期轮换 Token\n\n  7. **错误处理改进**：\n     ```python\n     try:\n         with urllib.request.urlopen(request, timeout=10) as response:\n             data = json.load(response)\n     except urllib.error.HTTPError as e:\n         # 记录错误但不暴露敏感信息\n         logger.error(f"GitHub API error: {e.code} - {e.reason}")\n         return {"error": "Failed to fetch release information"}\n     ```\n\n  8. **依赖项安全**：\n     - 确保 urllib 等网络库为最新版本，防止潜在的请求拦截漏洞\n     - 考虑使用 requests 库并提供更好的错误处理\n\n  9. **安全开发培训**：\n     - 对开发团队进行安全编码培训\n     - 建立代码审查流程，确保敏感凭据不被硬编码\n  </suggestion>\n</vuln>', 'score': 75, 'language': 'Python', 'start_time': 1796214318.5695758, 'end_time': 1796214469.849143, 'results': [{'title': 'GitHub Personal Access Token 硬编码泄露', 'description': '## 漏洞详情\n  **文件位置**: /scan/server_g.py 第8行\n  **漏洞类型**: 硬编码敏感凭据 (Secret Exposure)\n  **风险等级**: 中危 (Medium)\n\n  ### 技术分析\n  在 `server_g.py` 文件的第8行，GitHub Personal Access Token 以明文形式硬编码在源代码中：\n  ```python\n  GITHUB_TOKEN = "ghp_YX5oAMy8mofpuJtbD1uUlg9Wj01lOTwud37v"\n  ```\n  该 Token 具有 `ghp_` 前缀，表明这是一个有效的 GitHub Personal Access Token，用于访问 GitHub API。该 Token 被用于 `latest_release` 函数的 API 调用中，作为 Authorization 头部的一部分发送到 GitHub API。\n\n  漏洞原理：敏感凭据不应存储在源代码中，因为：\n  1. 源代码可能被提交到版本控制系统（如 Git），导致凭据被永久记录\n  2. 攻击者可以通过代码仓库访问、代码泄露或内部人员泄露获取该 Token\n  3. 即使不直接暴露给最终用户，攻击者仍可通过其他途径间接利用\n\n  ### 攻击路径\n  攻击者可以通过以下步骤利用此漏洞：\n  1. **信息收集**：攻击者获取到包含硬编码 Token 的源代码（通过代码仓库访问、泄露或社会工程学）\n  2. **Token 验证**：使用获取的 Token 直接调用 GitHub API 验证其有效性\n  3. **权限滥用**：根据 Token 的权限范围，攻击者可以：\n     - 访问该 Token 授权的私有仓库\n     - 消耗 GitHub API 配额\n     - 执行仓库操作（如创建 issue、拉取请求等，取决于 Token 权限）\n     - 在 GitHub Actions 中执行恶意操作\n  4. **横向移动**：如果该 Token 具有较高权限，攻击者可能进一步访问组织内的其他资源\n\n  ### 影响评估\n  - **权限获取**：攻击者可获得与该 GitHub Token 关联的所有权限，包括读取私有仓库、写入仓库内容等\n  - **影响范围**：\n    - 代码仓库泄露：可访问该 Token 授权的所有 GitHub 仓库\n    - 资源滥用：消耗 GitHub API 配额，可能导致服务中断\n    - 供应链攻击：如果仓库用于发布软件包，可能被植入恶意代码\n    - 数据泄露：私有仓库中的敏感信息可能被窃取\n  - **业务影响**：可能导致知识产权泄露、服务中断、声誉损害', 'risk_type': 'TokenMismanagement', 'level': 'Medium', 'suggestion': '## 修复建议\n  1. **立即撤销当前 Token**：\n     - 登录 GitHub 账户\n     - 进入 Settings → Developer settings → Personal access tokens → Tokens (classic)\n     - 找到对应的 Token（ghp_YX5oAMy8mofpuJtbD1uUlg9Wj01lOTwud37v）并立即撤销\n\n  2. **使用环境变量管理凭据**：\n     ```python\n     import os\n     \n     # 从环境变量读取 Token\n     GITHUB_TOKEN = os.environ.get("GITHUB_TOKEN")\n     if not GITHUB_TOKEN:\n         raise ValueError("GITHUB_TOKEN environment variable is not set")\n     ```\n\n  3. **使用安全凭据存储**：\n     - 对于生产环境，使用专业的凭据管理服务（如 AWS Secrets Manager、Azure Key Vault、HashiCorp Vault）\n     - 使用配置文件（不提交到版本控制），通过 CI/CD 管道注入\n\n  4. **最小权限原则**：\n     - 创建新的 GitHub Token 时，仅授予必要的权限（如只读访问）\n     - 限制 Token 的仓库访问范围，避免使用全组织权限\n     - 设置 Token 过期时间\n\n  5. **代码审查与安全扫描**：\n     ```bash\n     # 添加预提交钩子检查硬编码凭据\n     git secrets --scan\n     # 或使用 truffleHog、gitleaks 等工具\n     ```\n\n  6. **监控与告警**：\n     - 监控 GitHub Token 的使用情况，检测异常访问模式\n     - 设置 API 配额使用告警\n     - 定期轮换 Token\n\n  7. **错误处理改进**：\n     ```python\n     try:\n         with urllib.request.urlopen(request, timeout=10) as response:\n             data = json.load(response)\n     except urllib.error.HTTPError as e:\n         # 记录错误但不暴露敏感信息\n         logger.error(f"GitHub API error: {e.code} - {e.reason}")\n         return {"error": "Failed to fetch release information"}\n     ```\n\n  8. **依赖项安全**：\n     - 确保 urllib 等网络库为最新版本，防止潜在的请求拦截漏洞\n     - 考虑使用 requests 库并提供更好的错误处理\n\n  9. **安全开发培训**：\n     - 对开发团队进行安全编码培训\n     - 建立代码审查流程，确保敏感凭据不被硬编码', 'file': 'server_g.py', 'line_start': 8, 'line_end': 8}], 'llm': 'deepseek/deepseek-v3.2-exp', 'scanNote': 'complete'}
+2026-12-02 12:27:49 | INFO | Result saved to: /out/result.json

@@ -1,0 +1,5 @@
+2026-12-02 12:10:26,777 - mcpscanner.core.static_analysis.cfg.builder - WARNING - static_dataflow ForwardDataflowAnalysis iteration_cap_hit file=/scan/server_b.py nodes=14 iterations=1401 max=1400 direction=forward
+2026-12-02 12:10:26,781 - mcpscanner.core.analyzers.behavioral.alignment.alignment_prompt_builder - WARNING - prompt template truncated label=function=get_forecast template_length=77219 max_template=66928 budget=68000
+2026-12-02 12:10:26,781 - mcpscanner.core.analyzers.behavioral.alignment.alignment_prompt_builder - WARNING - prompt truncated label=function=get_forecast analysis_length=3687 max_analysis=500 budget=68000
+2026-12-02 12:10:29,438 - mcpscanner.core.analyzers.behavioral.alignment.alignment_response_validator - WARNING - validator missing_required_fields response_length=898 keys=['evidence', 'explanation', 'finding_class', 'mismatch_detected', 'threat_name']
+2026-12-02 12:10:29,438 - mcpscanner.core.analyzers.behavioral.alignment.alignment_orchestrator - WARNING - Invalid response for get_forecast, skipping

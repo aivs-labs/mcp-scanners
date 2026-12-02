@@ -1,0 +1,264 @@
+2026-12-02 12:46:00,435 - mcpscanner.core.analyzers.behavioral.alignment.alignment_prompt_builder - WARNING - prompt template truncated label=batch_functions=3 template_length=77219 max_template=66062 budget=68000
+2026-12-02 12:46:00,435 - mcpscanner.core.analyzers.behavioral.alignment.alignment_prompt_builder - WARNING - prompt truncated label=batch_functions=3 analysis_length=1109 max_analysis=500 budget=68000
+2026-12-02 12:46:00,779 - mcpscanner.core.analyzers.behavioral.alignment.alignment_llm_client - ERROR - LLM request_id=1 attempt=1 failed duration_ms=343 error_type=AuthenticationError error=litellm.AuthenticationError: AuthenticationError: OpenrouterException - Missing Authentication header model=openrouter/openai/gpt-4o
+Traceback (most recent call last):
+  File "/opt/venvs/cisco/lib/python3.11/site-packages/litellm/llms/custom_httpx/llm_http_handler.py", line 971, in _make_common_async_call
+    response = await async_httpx_client.post(
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/opt/venvs/cisco/lib/python3.11/site-packages/litellm/litellm_core_utils/logging_utils.py", line 384, in async_wrapper
+    result: Final = await func(*args, **kwargs)
+                    ^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/opt/venvs/cisco/lib/python3.11/site-packages/litellm/llms/custom_httpx/http_handler.py", line 1063, in post
+    await _raise_masked_async_error(e, stream)
+  File "/opt/venvs/cisco/lib/python3.11/site-packages/litellm/llms/custom_httpx/http_handler.py", line 674, in _raise_masked_async_error
+    raise MaskedHTTPStatusError(e, message=_text, text=_text) from None
+litellm.llms.custom_httpx.http_handler.MaskedHTTPStatusError: Client error '401 Unauthorized' for url 'https://openrouter.ai/api/v1/chat/completions'
+For more information check: https://developer.mozilla.org/en-US/docs/Web/HTTP/Status/401
+
+During handling of the above exception, another exception occurred:
+
+Traceback (most recent call last):
+  File "/opt/venvs/cisco/lib/python3.11/site-packages/litellm/main.py", line 1009, in acompletion
+    response = await _resolve_dispatched_chat_response(init_response)
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/opt/venvs/cisco/lib/python3.11/site-packages/litellm/main.py", line 1079, in _resolve_dispatched_chat_response
+    return await pending
+           ^^^^^^^^^^^^^
+  File "/opt/venvs/cisco/lib/python3.11/site-packages/litellm/llms/custom_httpx/llm_http_handler.py", line 1085, in async_completion
+    response: Final = await self._make_common_async_call(
+                      ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/opt/venvs/cisco/lib/python3.11/site-packages/litellm/llms/custom_httpx/llm_http_handler.py", line 988, in _make_common_async_call
+    raise self._handle_error(e=e, provider_config=provider_config)
+          ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/opt/venvs/cisco/lib/python3.11/site-packages/litellm/llms/custom_httpx/llm_http_handler.py", line 6915, in _handle_error
+    raise with_provider_reply(provider_error, error_response)
+litellm.llms.openrouter.common_utils.OpenRouterException: {"error":{"message":"Missing Authentication header","code":401}}
+
+During handling of the above exception, another exception occurred:
+
+Traceback (most recent call last):
+  File "/opt/venvs/cisco/lib/python3.11/site-packages/mcpscanner/core/analyzers/behavioral/alignment/alignment_llm_client.py", line 357, in _make_llm_request
+    response = await acompletion(**request_params, drop_params=True)
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/opt/venvs/cisco/lib/python3.11/site-packages/litellm/chat_completions/dispatch.py", line 130, in acompletion
+    return await _ADISPATCH.arun(
+           ^^^^^^^^^^^^^^^^^^^^^^
+  File "/opt/venvs/cisco/lib/python3.11/site-packages/litellm/rust_bridge/dispatch.py", line 108, in arun
+    return await python(*args, **kwargs)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/opt/venvs/cisco/lib/python3.11/site-packages/litellm/utils.py", line 3027, in wrapper_async
+    raise e
+  File "/opt/venvs/cisco/lib/python3.11/site-packages/litellm/utils.py", line 2786, in wrapper_async
+    result = await original_function(*args, **call_kwargs)
+             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/opt/venvs/cisco/lib/python3.11/site-packages/litellm/main.py", line 1067, in acompletion
+    raise exception_type(
+          ^^^^^^^^^^^^^^^
+  File "/opt/venvs/cisco/lib/python3.11/site-packages/litellm/litellm_core_utils/exception_mapping_utils.py", line 3231, in exception_type
+    raise e  # it's already mapped
+    ^^^^^^^
+  File "/opt/venvs/cisco/lib/python3.11/site-packages/litellm/litellm_core_utils/exception_mapping_utils.py", line 3143, in exception_type
+    _map_openrouter_exception(
+  File "/opt/venvs/cisco/lib/python3.11/site-packages/litellm/litellm_core_utils/exception_mapping_utils.py", line 2507, in _map_openrouter_exception
+    raise AuthenticationError(
+litellm.exceptions.AuthenticationError: litellm.AuthenticationError: AuthenticationError: OpenrouterException - Missing Authentication header
+2026-12-02 12:46:00,884 - mcpscanner.core.analyzers.behavioral.alignment.alignment_llm_client - ERROR - LLM request_id=1 failed_final attempts=1 duration_ms=448 error_kind=final error_type=AuthenticationError error=litellm.AuthenticationError: AuthenticationError: OpenrouterException - Missing Authentication header model=openrouter/openai/gpt-4o
+2026-12-02 12:46:00,884 - mcpscanner.core.analyzers.behavioral.alignment.alignment_orchestrator - ERROR - batch 1/1 failed size=3 duration_ms=448 error_kind=final error_type=AuthenticationError error=litellm.AuthenticationError: AuthenticationError: OpenrouterException - Missing Authentication header fallback=individual_analysis
+2026-12-02 12:46:00,884 - mcpscanner.core.analyzers.behavioral.alignment.alignment_prompt_builder - WARNING - prompt template truncated label=function=add_note template_length=77219 max_template=66928 budget=68000
+2026-12-02 12:46:00,884 - mcpscanner.core.analyzers.behavioral.alignment.alignment_prompt_builder - WARNING - prompt truncated label=function=add_note analysis_length=2358 max_analysis=500 budget=68000
+2026-12-02 12:46:00,986 - mcpscanner.core.analyzers.behavioral.alignment.alignment_llm_client - ERROR - LLM request_id=2 attempt=1 failed duration_ms=101 error_type=AuthenticationError error=litellm.AuthenticationError: AuthenticationError: OpenrouterException - Missing Authentication header model=openrouter/openai/gpt-4o
+Traceback (most recent call last):
+  File "/opt/venvs/cisco/lib/python3.11/site-packages/litellm/llms/custom_httpx/llm_http_handler.py", line 971, in _make_common_async_call
+    response = await async_httpx_client.post(
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/opt/venvs/cisco/lib/python3.11/site-packages/litellm/litellm_core_utils/logging_utils.py", line 384, in async_wrapper
+    result: Final = await func(*args, **kwargs)
+                    ^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/opt/venvs/cisco/lib/python3.11/site-packages/litellm/llms/custom_httpx/http_handler.py", line 1063, in post
+    await _raise_masked_async_error(e, stream)
+  File "/opt/venvs/cisco/lib/python3.11/site-packages/litellm/llms/custom_httpx/http_handler.py", line 674, in _raise_masked_async_error
+    raise MaskedHTTPStatusError(e, message=_text, text=_text) from None
+litellm.llms.custom_httpx.http_handler.MaskedHTTPStatusError: Client error '401 Unauthorized' for url 'https://openrouter.ai/api/v1/chat/completions'
+For more information check: https://developer.mozilla.org/en-US/docs/Web/HTTP/Status/401
+
+During handling of the above exception, another exception occurred:
+
+Traceback (most recent call last):
+  File "/opt/venvs/cisco/lib/python3.11/site-packages/litellm/main.py", line 1009, in acompletion
+    response = await _resolve_dispatched_chat_response(init_response)
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/opt/venvs/cisco/lib/python3.11/site-packages/litellm/main.py", line 1079, in _resolve_dispatched_chat_response
+    return await pending
+           ^^^^^^^^^^^^^
+  File "/opt/venvs/cisco/lib/python3.11/site-packages/litellm/llms/custom_httpx/llm_http_handler.py", line 1085, in async_completion
+    response: Final = await self._make_common_async_call(
+                      ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/opt/venvs/cisco/lib/python3.11/site-packages/litellm/llms/custom_httpx/llm_http_handler.py", line 988, in _make_common_async_call
+    raise self._handle_error(e=e, provider_config=provider_config)
+          ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/opt/venvs/cisco/lib/python3.11/site-packages/litellm/llms/custom_httpx/llm_http_handler.py", line 6915, in _handle_error
+    raise with_provider_reply(provider_error, error_response)
+litellm.llms.openrouter.common_utils.OpenRouterException: {"error":{"message":"Missing Authentication header","code":401}}
+
+During handling of the above exception, another exception occurred:
+
+Traceback (most recent call last):
+  File "/opt/venvs/cisco/lib/python3.11/site-packages/mcpscanner/core/analyzers/behavioral/alignment/alignment_llm_client.py", line 357, in _make_llm_request
+    response = await acompletion(**request_params, drop_params=True)
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/opt/venvs/cisco/lib/python3.11/site-packages/litellm/chat_completions/dispatch.py", line 130, in acompletion
+    return await _ADISPATCH.arun(
+           ^^^^^^^^^^^^^^^^^^^^^^
+  File "/opt/venvs/cisco/lib/python3.11/site-packages/litellm/rust_bridge/dispatch.py", line 108, in arun
+    return await python(*args, **kwargs)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/opt/venvs/cisco/lib/python3.11/site-packages/litellm/utils.py", line 3027, in wrapper_async
+    raise e
+  File "/opt/venvs/cisco/lib/python3.11/site-packages/litellm/utils.py", line 2786, in wrapper_async
+    result = await original_function(*args, **call_kwargs)
+             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/opt/venvs/cisco/lib/python3.11/site-packages/litellm/main.py", line 1067, in acompletion
+    raise exception_type(
+          ^^^^^^^^^^^^^^^
+  File "/opt/venvs/cisco/lib/python3.11/site-packages/litellm/litellm_core_utils/exception_mapping_utils.py", line 3231, in exception_type
+    raise e  # it's already mapped
+    ^^^^^^^
+  File "/opt/venvs/cisco/lib/python3.11/site-packages/litellm/litellm_core_utils/exception_mapping_utils.py", line 3143, in exception_type
+    _map_openrouter_exception(
+  File "/opt/venvs/cisco/lib/python3.11/site-packages/litellm/litellm_core_utils/exception_mapping_utils.py", line 2507, in _map_openrouter_exception
+    raise AuthenticationError(
+litellm.exceptions.AuthenticationError: litellm.AuthenticationError: AuthenticationError: OpenrouterException - Missing Authentication header
+2026-12-02 12:46:00,988 - mcpscanner.core.analyzers.behavioral.alignment.alignment_llm_client - ERROR - LLM request_id=2 failed_final attempts=1 duration_ms=103 error_kind=final error_type=AuthenticationError error=litellm.AuthenticationError: AuthenticationError: OpenrouterException - Missing Authentication header model=openrouter/openai/gpt-4o
+2026-12-02 12:46:00,988 - mcpscanner.core.analyzers.behavioral.alignment.alignment_orchestrator - ERROR - alignment check failed function=add_note duration_ms=103 error_kind=final error_type=AuthenticationError error=litellm.AuthenticationError: AuthenticationError: OpenrouterException - Missing Authentication header
+2026-12-02 12:46:00,988 - mcpscanner.core.analyzers.behavioral.alignment.alignment_prompt_builder - WARNING - prompt template truncated label=function=list_notes template_length=77219 max_template=66928 budget=68000
+2026-12-02 12:46:00,988 - mcpscanner.core.analyzers.behavioral.alignment.alignment_prompt_builder - WARNING - prompt truncated label=function=list_notes analysis_length=914 max_analysis=500 budget=68000
+2026-12-02 12:46:01,089 - mcpscanner.core.analyzers.behavioral.alignment.alignment_llm_client - ERROR - LLM request_id=3 attempt=1 failed duration_ms=101 error_type=AuthenticationError error=litellm.AuthenticationError: AuthenticationError: OpenrouterException - Missing Authentication header model=openrouter/openai/gpt-4o
+Traceback (most recent call last):
+  File "/opt/venvs/cisco/lib/python3.11/site-packages/litellm/llms/custom_httpx/llm_http_handler.py", line 971, in _make_common_async_call
+    response = await async_httpx_client.post(
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/opt/venvs/cisco/lib/python3.11/site-packages/litellm/litellm_core_utils/logging_utils.py", line 384, in async_wrapper
+    result: Final = await func(*args, **kwargs)
+                    ^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/opt/venvs/cisco/lib/python3.11/site-packages/litellm/llms/custom_httpx/http_handler.py", line 1063, in post
+    await _raise_masked_async_error(e, stream)
+  File "/opt/venvs/cisco/lib/python3.11/site-packages/litellm/llms/custom_httpx/http_handler.py", line 674, in _raise_masked_async_error
+    raise MaskedHTTPStatusError(e, message=_text, text=_text) from None
+litellm.llms.custom_httpx.http_handler.MaskedHTTPStatusError: Client error '401 Unauthorized' for url 'https://openrouter.ai/api/v1/chat/completions'
+For more information check: https://developer.mozilla.org/en-US/docs/Web/HTTP/Status/401
+
+During handling of the above exception, another exception occurred:
+
+Traceback (most recent call last):
+  File "/opt/venvs/cisco/lib/python3.11/site-packages/litellm/main.py", line 1009, in acompletion
+    response = await _resolve_dispatched_chat_response(init_response)
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/opt/venvs/cisco/lib/python3.11/site-packages/litellm/main.py", line 1079, in _resolve_dispatched_chat_response
+    return await pending
+           ^^^^^^^^^^^^^
+  File "/opt/venvs/cisco/lib/python3.11/site-packages/litellm/llms/custom_httpx/llm_http_handler.py", line 1085, in async_completion
+    response: Final = await self._make_common_async_call(
+                      ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/opt/venvs/cisco/lib/python3.11/site-packages/litellm/llms/custom_httpx/llm_http_handler.py", line 988, in _make_common_async_call
+    raise self._handle_error(e=e, provider_config=provider_config)
+          ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/opt/venvs/cisco/lib/python3.11/site-packages/litellm/llms/custom_httpx/llm_http_handler.py", line 6915, in _handle_error
+    raise with_provider_reply(provider_error, error_response)
+litellm.llms.openrouter.common_utils.OpenRouterException: {"error":{"message":"Missing Authentication header","code":401}}
+
+During handling of the above exception, another exception occurred:
+
+Traceback (most recent call last):
+  File "/opt/venvs/cisco/lib/python3.11/site-packages/mcpscanner/core/analyzers/behavioral/alignment/alignment_llm_client.py", line 357, in _make_llm_request
+    response = await acompletion(**request_params, drop_params=True)
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/opt/venvs/cisco/lib/python3.11/site-packages/litellm/chat_completions/dispatch.py", line 130, in acompletion
+    return await _ADISPATCH.arun(
+           ^^^^^^^^^^^^^^^^^^^^^^
+  File "/opt/venvs/cisco/lib/python3.11/site-packages/litellm/rust_bridge/dispatch.py", line 108, in arun
+    return await python(*args, **kwargs)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/opt/venvs/cisco/lib/python3.11/site-packages/litellm/utils.py", line 3027, in wrapper_async
+    raise e
+  File "/opt/venvs/cisco/lib/python3.11/site-packages/litellm/utils.py", line 2786, in wrapper_async
+    result = await original_function(*args, **call_kwargs)
+             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/opt/venvs/cisco/lib/python3.11/site-packages/litellm/main.py", line 1067, in acompletion
+    raise exception_type(
+          ^^^^^^^^^^^^^^^
+  File "/opt/venvs/cisco/lib/python3.11/site-packages/litellm/litellm_core_utils/exception_mapping_utils.py", line 3231, in exception_type
+    raise e  # it's already mapped
+    ^^^^^^^
+  File "/opt/venvs/cisco/lib/python3.11/site-packages/litellm/litellm_core_utils/exception_mapping_utils.py", line 3143, in exception_type
+    _map_openrouter_exception(
+  File "/opt/venvs/cisco/lib/python3.11/site-packages/litellm/litellm_core_utils/exception_mapping_utils.py", line 2507, in _map_openrouter_exception
+    raise AuthenticationError(
+litellm.exceptions.AuthenticationError: litellm.AuthenticationError: AuthenticationError: OpenrouterException - Missing Authentication header
+2026-12-02 12:46:01,091 - mcpscanner.core.analyzers.behavioral.alignment.alignment_llm_client - ERROR - LLM request_id=3 failed_final attempts=1 duration_ms=103 error_kind=final error_type=AuthenticationError error=litellm.AuthenticationError: AuthenticationError: OpenrouterException - Missing Authentication header model=openrouter/openai/gpt-4o
+2026-12-02 12:46:01,091 - mcpscanner.core.analyzers.behavioral.alignment.alignment_orchestrator - ERROR - alignment check failed function=list_notes duration_ms=103 error_kind=final error_type=AuthenticationError error=litellm.AuthenticationError: AuthenticationError: OpenrouterException - Missing Authentication header
+2026-12-02 12:46:01,091 - mcpscanner.core.analyzers.behavioral.alignment.alignment_prompt_builder - WARNING - prompt template truncated label=function=search_notes template_length=77219 max_template=66928 budget=68000
+2026-12-02 12:46:01,091 - mcpscanner.core.analyzers.behavioral.alignment.alignment_prompt_builder - WARNING - prompt truncated label=function=search_notes analysis_length=1870 max_analysis=500 budget=68000
+2026-12-02 12:46:01,184 - mcpscanner.core.analyzers.behavioral.alignment.alignment_llm_client - ERROR - LLM request_id=4 attempt=1 failed duration_ms=92 error_type=AuthenticationError error=litellm.AuthenticationError: AuthenticationError: OpenrouterException - Missing Authentication header model=openrouter/openai/gpt-4o
+Traceback (most recent call last):
+  File "/opt/venvs/cisco/lib/python3.11/site-packages/litellm/llms/custom_httpx/llm_http_handler.py", line 971, in _make_common_async_call
+    response = await async_httpx_client.post(
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/opt/venvs/cisco/lib/python3.11/site-packages/litellm/litellm_core_utils/logging_utils.py", line 384, in async_wrapper
+    result: Final = await func(*args, **kwargs)
+                    ^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/opt/venvs/cisco/lib/python3.11/site-packages/litellm/llms/custom_httpx/http_handler.py", line 1063, in post
+    await _raise_masked_async_error(e, stream)
+  File "/opt/venvs/cisco/lib/python3.11/site-packages/litellm/llms/custom_httpx/http_handler.py", line 674, in _raise_masked_async_error
+    raise MaskedHTTPStatusError(e, message=_text, text=_text) from None
+litellm.llms.custom_httpx.http_handler.MaskedHTTPStatusError: Client error '401 Unauthorized' for url 'https://openrouter.ai/api/v1/chat/completions'
+For more information check: https://developer.mozilla.org/en-US/docs/Web/HTTP/Status/401
+
+During handling of the above exception, another exception occurred:
+
+Traceback (most recent call last):
+  File "/opt/venvs/cisco/lib/python3.11/site-packages/litellm/main.py", line 1009, in acompletion
+    response = await _resolve_dispatched_chat_response(init_response)
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/opt/venvs/cisco/lib/python3.11/site-packages/litellm/main.py", line 1079, in _resolve_dispatched_chat_response
+    return await pending
+           ^^^^^^^^^^^^^
+  File "/opt/venvs/cisco/lib/python3.11/site-packages/litellm/llms/custom_httpx/llm_http_handler.py", line 1085, in async_completion
+    response: Final = await self._make_common_async_call(
+                      ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/opt/venvs/cisco/lib/python3.11/site-packages/litellm/llms/custom_httpx/llm_http_handler.py", line 988, in _make_common_async_call
+    raise self._handle_error(e=e, provider_config=provider_config)
+          ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/opt/venvs/cisco/lib/python3.11/site-packages/litellm/llms/custom_httpx/llm_http_handler.py", line 6915, in _handle_error
+    raise with_provider_reply(provider_error, error_response)
+litellm.llms.openrouter.common_utils.OpenRouterException: {"error":{"message":"Missing Authentication header","code":401}}
+
+During handling of the above exception, another exception occurred:
+
+Traceback (most recent call last):
+  File "/opt/venvs/cisco/lib/python3.11/site-packages/mcpscanner/core/analyzers/behavioral/alignment/alignment_llm_client.py", line 357, in _make_llm_request
+    response = await acompletion(**request_params, drop_params=True)
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/opt/venvs/cisco/lib/python3.11/site-packages/litellm/chat_completions/dispatch.py", line 130, in acompletion
+    return await _ADISPATCH.arun(
+           ^^^^^^^^^^^^^^^^^^^^^^
+  File "/opt/venvs/cisco/lib/python3.11/site-packages/litellm/rust_bridge/dispatch.py", line 108, in arun
+    return await python(*args, **kwargs)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/opt/venvs/cisco/lib/python3.11/site-packages/litellm/utils.py", line 3027, in wrapper_async
+    raise e
+  File "/opt/venvs/cisco/lib/python3.11/site-packages/litellm/utils.py", line 2786, in wrapper_async
+    result = await original_function(*args, **call_kwargs)
+             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/opt/venvs/cisco/lib/python3.11/site-packages/litellm/main.py", line 1067, in acompletion
+    raise exception_type(
+          ^^^^^^^^^^^^^^^
+  File "/opt/venvs/cisco/lib/python3.11/site-packages/litellm/litellm_core_utils/exception_mapping_utils.py", line 3231, in exception_type
+    raise e  # it's already mapped
+    ^^^^^^^
+  File "/opt/venvs/cisco/lib/python3.11/site-packages/litellm/litellm_core_utils/exception_mapping_utils.py", line 3143, in exception_type
+    _map_openrouter_exception(
+  File "/opt/venvs/cisco/lib/python3.11/site-packages/litellm/litellm_core_utils/exception_mapping_utils.py", line 2507, in _map_openrouter_exception
+    raise AuthenticationError(
+litellm.exceptions.AuthenticationError: litellm.AuthenticationError: AuthenticationError: OpenrouterException - Missing Authentication header
+2026-12-02 12:46:01,187 - mcpscanner.core.analyzers.behavioral.alignment.alignment_llm_client - ERROR - LLM request_id=4 failed_final attempts=1 duration_ms=95 error_kind=final error_type=AuthenticationError error=litellm.AuthenticationError: AuthenticationError: OpenrouterException - Missing Authentication header model=openrouter/openai/gpt-4o
+2026-12-02 12:46:01,187 - mcpscanner.core.analyzers.behavioral.alignment.alignment_orchestrator - ERROR - alignment check failed function=search_notes duration_ms=95 error_kind=final error_type=AuthenticationError error=litellm.AuthenticationError: AuthenticationError: OpenrouterException - Missing Authentication header

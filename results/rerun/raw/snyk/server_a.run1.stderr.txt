@@ -1,0 +1,3 @@
+Scan failed: Daily usage limit reached for the public version of Agent-Scan. 
+Unlock higher limits and enterprise features by contacting us at 
+https://evo.ai.snyk.io/#contact-us.

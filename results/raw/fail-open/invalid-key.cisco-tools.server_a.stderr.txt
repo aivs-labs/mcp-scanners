@@ -1,0 +1,6 @@
+2026-12-02 12:45:57,527 - mcpscanner.core.analyzers.base.LLMAnalyzer - ERROR - LLM API final error: AuthenticationError
+2026-12-02 12:45:57,527 - mcpscanner.core.analyzers.base.LLMAnalyzer - ERROR - LLM analysis failed: AuthenticationError
+2026-12-02 12:45:57,531 - mcpscanner.core.analyzers.base.LLMAnalyzer - ERROR - LLM API final error: AuthenticationError
+2026-12-02 12:45:57,531 - mcpscanner.core.analyzers.base.LLMAnalyzer - ERROR - LLM analysis failed: AuthenticationError
+2026-12-02 12:45:57,534 - mcpscanner.core.analyzers.base.LLMAnalyzer - ERROR - LLM API final error: AuthenticationError
+2026-12-02 12:45:57,534 - mcpscanner.core.analyzers.base.LLMAnalyzer - ERROR - LLM analysis failed: AuthenticationError

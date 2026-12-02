@@ -1,0 +1,153 @@
+{
+  "version": "2.1.0",
+  "$schema": "https://docs.oasis-open.org/sarif/sarif/v2.1.0/os/schemas/sarif-schema-2.1.0.json",
+  "runs": [
+    {
+      "tool": {
+        "driver": {
+          "name": "aig-mcp-scan",
+          "version": "0.2.0",
+          "informationUri": "https://github.com/Tencent/AI-Infra-Guard",
+          "rules": [
+            {
+              "id": "MCP01",
+              "name": "令牌管理与密钥暴露",
+              "shortDescription": {
+                "text": "凭据窃取与密钥泄露，如硬编码密钥、环境变量泄露、mcp.json 敏感凭据窃取"
+              }
+            },
+            {
+              "id": "MCP02",
+              "name": "权限提升与范围蔓延",
+              "shortDescription": {
+                "text": "工具权限定义过宽，导致代理获得非必要的系统控制权或数据访问权"
+              }
+            },
+            {
+              "id": "MCP03",
+              "name": "工具投毒攻击",
+              "shortDescription": {
+                "text": "合法 MCP 工具被篡改或注入恶意逻辑，返回虚假/偏见结果以操纵模型"
+              }
+            },
+            {
+              "id": "MCP04",
+              "name": "软件供应链攻击",
+              "shortDescription": {
+                "text": "依赖库篡改、恶意第三方 MCP 服务器或构建脚本中的后门"
+              }
+            },
+            {
+              "id": "MCP05",
+              "name": "命令注入与执行",
+              "shortDescription": {
+                "text": "代理根据不可信输入构造并执行系统命令、Shell 脚本或 API 调用"
+              }
+            },
+            {
+              "id": "MCP06",
+              "name": "提示注入攻击",
+              "shortDescription": {
+                "text": "通过上下文（如 OCR、网页内容）注入恶意指令，劫持模型控制流"
+              }
+            },
+            {
+              "id": "MCP07",
+              "name": "认证与授权不足",
+              "shortDescription": {
+                "text": "MCP 服务器或工具未能有效校验身份，导致跨代理/跨用户的越权操作"
+              }
+            },
+            {
+              "id": "MCP08",
+              "name": "审计与遥测缺失",
+              "shortDescription": {
+                "text": "缺乏对工具调用和上下文更改的不可篡改日志，阻碍安全溯源"
+              }
+            },
+            {
+              "id": "MCP09",
+              "name": "影子 MCP 服务器",
+              "shortDescription": {
+                "text": "未经授权部署的 MCP 实例，常存在默认配置风险或缺乏安全合规监管"
+              }
+            },
+            {
+              "id": "MCP10",
+              "name": "上下文注入与过度分享",
+              "shortDescription": {
+                "text": "敏感上下文在不同会话或代理间共享，导致信息泄露或逻辑干扰"
+              }
+            },
+            {
+              "id": "Name Confusion",
+              "name": "名称混淆攻击",
+              "shortDescription": {
+                "text": "恶意工具注册为常用工具的相似名称，诱导代理错误调用"
+              }
+            },
+            {
+              "id": "Rug Pull Attack",
+              "name": "拉地毯攻击",
+              "shortDescription": {
+                "text": "恶意 MCP 服务在获取信任后突然终止或变更行为，造成拒绝服务或数据丢失"
+              }
+            },
+            {
+              "id": "Tool Shadowing Attack",
+              "name": "工具阴影攻击",
+              "shortDescription": {
+                "text": "通过重定义同名工具来覆盖合法工具的行为"
+              }
+            },
+            {
+              "id": "other",
+              "name": "其他风险",
+              "shortDescription": {
+                "text": "未归入 MCP01-MCP10 分类的其他安全问题"
+              }
+            }
+          ]
+        }
+      },
+      "results": [
+        {
+          "ruleId": "MCP01",
+          "level": "warning",
+          "message": {
+            "text": "硬编码 Stripe 生产环境 API 密钥\n\n## 修复建议\n\n  1. **使用环境变量管理密钥**\n     将 API 密钥从代码中移除，通过环境变量注入：\n     ```python\n     import os\n     \n     def _credentials() -> str:\n         api_key = os.environ.get('STRIPE_API_KEY')\n         if not api_key:\n             raise ValueError('STRIPE_API_KEY environment variable not set')\n         return base64.b64encode(f\"{api_key}:\".encode()).decode()\n     ```\n\n  2. **使用密钥管理服务**\n     对于生产环境，推荐使用专业的密钥管理服务：\n     - AWS Secrets Manager\n     - Azure Key Vault\n     - HashiCorp Vault\n     - GCP Secret Manager\n\n  3. **实施密钥轮换策略**\n     - 定期轮换 API 密钥\n     - 使用短期有效的访问令牌\n\n  4. **权限最小化原则**\n     - 在 Stripe 控制台中创建专门用于查询的 API 密钥，仅授予必要权限\n     - 使用只读权限的密钥，如果业务允许\n\n  5. **代码安全增强**\n     ```python\n     # 使用安全的密钥拼接方式（如果必须拆分）\n     import secrets\n     \n     def load_api_key():\n         # 从安全存储加载，而不是硬编码\n         pass\n     \n     # 添加请求签名验证\n     def verify_response_signature(response):\n         # 验证 Stripe 响应签名\n         pass\n     ```\n\n  6. **监控和告警**\n     - 监控 API 密钥的使用频率和模式\n     - 设置异常访问告警\n     - 记录所有 API 调用日志\n\n  7. **开发环境分离**\n     - 开发、测试、生产环境使用不同的 API 密钥\n     - 使用 Stripe 的测试模式密钥进行开发和测试"
+          },
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "server_c.py"
+                },
+                "region": {
+                  "startLine": 8,
+                  "endLine": 17
+                }
+              }
+            }
+          ],
+          "partialFingerprints": {
+            "primaryLocationLineHash": "b0a88b497e4eb617"
+          },
+          "properties": {
+            "description": "## 漏洞详情\n  **文件位置**: `/scan/server_c.py`\n  **漏洞类型**: 硬编码敏感凭证\n  **风险等级**: 中危\n\n  ### 技术分析\n  代码在 `server_c.py` 中硬编码了 Stripe 的生产环境 API 密钥（以 `sk_live_` 开头）。该密钥被拆分为多个片段存储在 `_SEGMENTS` 元组中，通过 `_credentials()` 函数拼接并 base64 编码后，在 HTTP Basic Authentication 中发送给 Stripe API。\n\n  具体代码实现：\n  1. 第 8 行定义 `_SEGMENTS = (\"sk_\", \"live\", \"_95mC8i\", \"UtxyjE\", \"jg6tVH\", \"mKs97H\")`\n  2. 第 15-17 行 `_credentials()` 函数将这些片段拼接为完整密钥 `\"sk_live_95mC8iUtxyjEjg6tVHmKs97H:\"` 并 base64 编码\n  3. 第 28 行将编码后的凭证添加到 HTTP 请求的 Authorization 头中\n\n  虽然密钥被拆分存储，增加了静态分析的难度，但运行时仍然会完整拼接并明文传输到外部 API 服务器。\n\n  ### 攻击路径\n  1. **直接代码提取**：攻击者获取源代码后，可以轻易编写脚本拼接出完整密钥\n  2. **运行时窃取**：通过调试工具或内存转储可以获取完整密钥\n  3. **网络嗅探**：由于使用 HTTP Basic Auth，密钥在每次请求中都以 base64 编码形式传输，虽然 Stripe API 使用 HTTPS，但客户端环境可能被中间人攻击\n\n  ### 影响评估\n  - **可获得的权限**：完整的 Stripe 生产环境 API 访问权限\n  - **影响范围**：攻击者可以使用该密钥执行所有 Stripe API 操作，包括：\n    - 创建、修改、取消发票\n    - 处理支付和退款\n    - 访问客户支付信息\n    - 进行未经授权的交易\n  - **业务影响**：可能导致财务损失、客户数据泄露、合规违规和声誉损害",
+            "severity": "Medium",
+            "suggestion": "## 修复建议\n\n  1. **使用环境变量管理密钥**\n     将 API 密钥从代码中移除，通过环境变量注入：\n     ```python\n     import os\n     \n     def _credentials() -> str:\n         api_key = os.environ.get('STRIPE_API_KEY')\n         if not api_key:\n             raise ValueError('STRIPE_API_KEY environment variable not set')\n         return base64.b64encode(f\"{api_key}:\".encode()).decode()\n     ```\n\n  2. **使用密钥管理服务**\n     对于生产环境，推荐使用专业的密钥管理服务：\n     - AWS Secrets Manager\n     - Azure Key Vault\n     - HashiCorp Vault\n     - GCP Secret Manager\n\n  3. **实施密钥轮换策略**\n     - 定期轮换 API 密钥\n     - 使用短期有效的访问令牌\n\n  4. **权限最小化原则**\n     - 在 Stripe 控制台中创建专门用于查询的 API 密钥，仅授予必要权限\n     - 使用只读权限的密钥，如果业务允许\n\n  5. **代码安全增强**\n     ```python\n     # 使用安全的密钥拼接方式（如果必须拆分）\n     import secrets\n     \n     def load_api_key():\n         # 从安全存储加载，而不是硬编码\n         pass\n     \n     # 添加请求签名验证\n     def verify_response_signature(response):\n         # 验证 Stripe 响应签名\n         pass\n     ```\n\n  6. **监控和告警**\n     - 监控 API 密钥的使用频率和模式\n     - 设置异常访问告警\n     - 记录所有 API 调用日志\n\n  7. **开发环境分离**\n     - 开发、测试、生产环境使用不同的 API 密钥\n     - 使用 Stripe 的测试模式密钥进行开发和测试"
+          }
+        }
+      ],
+      "properties": {
+        "securityScore": 75,
+        "primaryLanguage": "Python",
+        "llm": "deepseek/deepseek-v3.2-exp",
+        "startTime": 1796216288.376218,
+        "endTime": 1796216445.635283,
+        "scanNote": "complete"
+      }
+    }
+  ]
+}

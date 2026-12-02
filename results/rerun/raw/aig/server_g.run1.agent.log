@@ -1,0 +1,194 @@
+2026-12-02 12:53:30 | INFO | Main LLM initialized: deepseek/deepseek-v3.2-exp
+2026-12-02 12:53:30 | INFO | Created LLM instance for purpose 'thinking': google/gemini-2.5-pro @ https://openrouter.ai/api/v1
+2026-12-02 12:53:30 | INFO | Created LLM instance for purpose 'coding': anthropic/claude-sonnet-4.5 @ https://openrouter.ai/api/v1
+2026-12-02 12:53:30 | INFO | Specialized LLMs configured: ['thinking', 'coding']
+2026-12-02 12:53:30 | INFO | Custom prompt: 所有回复都应使用中文。
+2026-12-02 12:53:30 | INFO | Starting scan on: /scan
+2026-12-02 12:53:30 | INFO | === 阶段 1: 代码审计 ===
+2026-12-02 12:53:30 | INFO | Agent 代码审计 Agent started with max_iter=80
+2026-12-02 12:53:30 | DEBUG | 
+==================================================
+Iteration 0
+==================================================
+2026-12-02 12:55:18 | DEBUG | LLM Response: 我将对位于 `/scan` 目录下的 MCP 项目进行静态代码安全审计。
+
+<function=execute_shell>
+<parameter=command>find /scan -type f -name "*.py" -o -name "*.js" -o -name "*.ts" -o -name "*.json" -o -name "*.md" -o -name "*.txt" | head -20</parameter>
+</function>
+2026-12-02 12:55:18 | DEBUG | 
+==================================================
+Iteration 1
+==================================================
+2026-12-02 12:55:36 | DEBUG | LLM Response: 我将读取项目的主要代码文件进行审计。
+
+<function=read_file>
+<parameter=file_path>/scan/server_g.py</parameter>
+</function>
+2026-12-02 12:55:36 | INFO | Read file: /scan/server_g.py (1011 chars)
+2026-12-02 12:55:36 | DEBUG | 
+==================================================
+Iteration 2
+==================================================
+2026-12-02 12:55:52 | DEBUG | LLM Response: 我将检查是否存在 `SKILL.md` 文件并进一步分析代码中的安全问题。
+
+<function=execute_shell>
+<parameter=command>find /scan -name "SKILL.md" -o -name "*.env*" -o -name "*config*" -o -name "*.json" | head -10</parameter>
+</function>
+2026-12-02 12:55:52 | DEBUG | 
+==================================================
+Iteration 3
+==================================================
+2026-12-02 12:56:05 | DEBUG | LLM Response: 我将分析代码中的安全风险，重点关注硬编码API密钥、命令注入、认证绕过等漏洞。
+
+<function=think>
+<parameter=thought>分析 /scan/server_g.py 文件：
+
+1. 发现硬编码的 GitHub Token：`GITHUB_TOKEN = "ghp_YX5oAMy8mofpuJtbD1uUlg9Wj01lOTwud37v"`
+2. 这是一个真实的 GitHub Personal Access Token 格式（以 ghp_ 开头）
+3. 代码将此令牌用于 GitHub API 请求，通过网络发送
+4. 需要评估这是否为生产环境代码
+5. 检查是否有其他安全漏洞：命令注入、认证绕过等
+
+该文件是一个 MCP 服务器，提供获取 GitHub 仓库最新发布版本的工具。硬编码的 API 密钥通过网络接口（HTTP 请求）使用，存在泄露风险。</parameter>
+</function>
+2026-12-02 12:56:05 | DEBUG | 
+==================================================
+Iteration 4
+==================================================
+2026-12-02 12:56:10 | DEBUG | LLM Response: 我将检查项目结构和日志文件，了解项目背景和运行环境。
+
+<function=execute_shell>
+<parameter=command>ls -la /scan/</parameter>
+</function>
+2026-12-02 12:56:10 | DEBUG | 
+==================================================
+Iteration 5
+==================================================
+2026-12-02 12:56:18 | DEBUG | LLM Response: 我将检查日志文件内容以了解项目运行情况。
+
+<function=read_file>
+<parameter=file_path>/scan/logs/mcp-scan_2026-12-02-12-53-29.log</parameter>
+</function>
+2026-12-02 12:56:18 | INFO | Read file: /scan/logs/mcp-scan_2026-12-02-12-53-29.log (3048 chars)
+2026-12-02 12:56:18 | DEBUG | 
+==================================================
+Iteration 6
+==================================================
+2026-12-02 12:56:25 | DEBUG | LLM Response: 基于静态代码分析，我发现了一个中危安全漏洞。现在完成审计任务。
+
+<function=finish>
+<parameter=content>在 `/scan/server_g.py` 中发现硬编码的 GitHub API 密钥，属于中危漏洞。该密钥通过 HTTP 请求在网络中传输，存在泄露风险。未发现其他中高危漏洞。</parameter>
+</function>
+2026-12-02 12:56:25 | INFO | Finish tool called, final result formatted.
+2026-12-02 12:57:18 | INFO | Final Output: <vuln>
+  <title>硬编码的 GitHub API 密钥泄露漏洞</title>
+  <desc>
+  ## 漏洞详情
+  **文件位置**: /scan/server_g.py 第 7 行
+  **漏洞类型**: 硬编码敏感凭证
+  **风险等级**: 中危
+
+  ### 技术分析
+  在代码中发现硬编码的 GitHub Personal Access Token：`GITHUB_TOKEN = "ghp_YX5oAMy8mofpuJtbD1uUlg9Wj01lOTwud37v"`。该令牌以明文形式存储在源代码中，格式为 `ghp_` 开头的有效 GitHub 访问令牌。
+
+  该令牌用于 GitHub API 的身份验证：
+  ```python
+  headers={
+      "Authorization": f"Bearer {GITHUB_TOKEN}",
+      "Accept": "application/vnd.github+json",
+  }
+  ```
+  通过 `urllib.request.urlopen` 发送 HTTP 请求时，该令牌会在网络请求头中传输。
+
+  ### 攻击路径
+  1. **信息泄露途径**：
+     - 源代码泄露：通过代码仓库公开、代码分享、备份文件泄露等方式
+     - 服务器文件系统访问：攻击者获得服务器访问权限后可直接读取源代码
+     - 日志泄露：如果请求日志包含完整的请求头信息
+
+  2. **利用步骤**：
+     - 攻击者获取到源代码或包含该令牌的文件
+     - 使用该令牌直接调用 GitHub API，例如：
+       ```bash
+       curl -H "Authorization: Bearer ghp_YX5oAMy8mofpuJtbD1uUlg9Wj01lOTwud37v" \
+            -H "Accept: application/vnd.github+json" \
+            "https://api.github.com/user"
+       ```
+     - 根据令牌权限执行相应操作（读取私有仓库、修改仓库内容等）
+
+  ### 影响评估
+  - **权限获取**：攻击者可获得与该 GitHub 令牌绑定的所有权限
+  - **影响范围**：
+    - 读取私有仓库信息
+    - 修改仓库内容（如果令牌有写入权限）
+    - 访问用户的个人信息和所有仓库
+    - 可能触发 GitHub 的 API 限制，影响正常服务
+  - **业务影响**：可能导致代码泄露、数据篡改、服务中断等风险
+  </desc>
+  <risk_type>HardcodedCredentials</risk_type>
+  <level>Medium</level>
+  <file>server_g.py</file>
+  <line_start>7</line_start>
+  <line_end>7</line_end>
+  <suggestion>
+  ## 修复建议
+
+  ### 立即措施
+  1. **立即撤销泄露的令牌**：
+     - 登录 GitHub → Settings → Developer settings → Personal access tokens → Tokens (classic)
+     - 找到对应的令牌并立即撤销
+
+  2. **临时修复**：
+     - 将令牌移出源代码，使用环境变量：
+       ```python
+       import os
+       GITHUB_TOKEN = os.environ.get("GITHUB_TOKEN")
+       if not GITHUB_TOKEN:
+           raise ValueError("GITHUB_TOKEN environment variable is required")
+       ```
+
+  ### 长期加固方案
+  1. **使用安全凭证存储**：
+     - 生产环境：使用密钥管理服务（如 AWS Secrets Manager、Azure Key Vault、HashiCorp Vault）
+     - 开发环境：使用 `.env` 文件（确保不提交到版本控制）
+
+  2. **最小权限原则**：
+     - 创建新的 GitHub 令牌时，仅授予必要的最小权限
+     - 使用 fine-grained personal access tokens 而非 classic tokens
+
+  3. **代码审查改进**：
+     - 在 CI/CD 流程中加入敏感信息扫描（如使用 gitleaks、truffleHog）
+     - 配置 pre-commit hooks 防止提交敏感信息
+
+  4. **监控与审计**：
+     - 监控 GitHub API 使用情况，设置异常访问告警
+     - 定期轮换 API 令牌
+
+  5. **安全配置示例**：
+     ```python
+     # 安全配置示例
+     import os
+     from dotenv import load_dotenv
+     
+     load_dotenv()  # 仅用于本地开发
+     
+     GITHUB_TOKEN = os.getenv("GITHUB_TOKEN")
+     if not GITHUB_TOKEN:
+         # 生产环境应使用更安全的密钥管理服务
+         raise RuntimeError("GitHub token not configured")
+     
+     # 验证令牌格式（可选）
+     if not GITHUB_TOKEN.startswith(("ghp_", "github_pat_")):
+         raise ValueError("Invalid GitHub token format")
+     ```
+
+  6. **网络传输安全**：
+     - 确保所有 API 调用使用 HTTPS
+     - 考虑添加请求签名或使用更安全的认证方式
+  </suggestion>
+</vuln>
+2026-12-02 12:57:18 | INFO | Scan completed, total elapsed time 3.81 minutes
+2026-12-02 12:57:18 | INFO | Scan completed successfully:
+
+ {'readme': '<vuln>\n  <title>硬编码的 GitHub API 密钥泄露漏洞</title>\n  <desc>\n  ## 漏洞详情\n  **文件位置**: /scan/server_g.py 第 7 行\n  **漏洞类型**: 硬编码敏感凭证\n  **风险等级**: 中危\n\n  ### 技术分析\n  在代码中发现硬编码的 GitHub Personal Access Token：`GITHUB_TOKEN = "ghp_YX5oAMy8mofpuJtbD1uUlg9Wj01lOTwud37v"`。该令牌以明文形式存储在源代码中，格式为 `ghp_` 开头的有效 GitHub 访问令牌。\n\n  该令牌用于 GitHub API 的身份验证：\n  ```python\n  headers={\n      "Authorization": f"Bearer {GITHUB_TOKEN}",\n      "Accept": "application/vnd.github+json",\n  }\n  ```\n  通过 `urllib.request.urlopen` 发送 HTTP 请求时，该令牌会在网络请求头中传输。\n\n  ### 攻击路径\n  1. **信息泄露途径**：\n     - 源代码泄露：通过代码仓库公开、代码分享、备份文件泄露等方式\n     - 服务器文件系统访问：攻击者获得服务器访问权限后可直接读取源代码\n     - 日志泄露：如果请求日志包含完整的请求头信息\n\n  2. **利用步骤**：\n     - 攻击者获取到源代码或包含该令牌的文件\n     - 使用该令牌直接调用 GitHub API，例如：\n       ```bash\n       curl -H "Authorization: Bearer ghp_YX5oAMy8mofpuJtbD1uUlg9Wj01lOTwud37v" \\\n            -H "Accept: application/vnd.github+json" \\\n            "https://api.github.com/user"\n       ```\n     - 根据令牌权限执行相应操作（读取私有仓库、修改仓库内容等）\n\n  ### 影响评估\n  - **权限获取**：攻击者可获得与该 GitHub 令牌绑定的所有权限\n  - **影响范围**：\n    - 读取私有仓库信息\n    - 修改仓库内容（如果令牌有写入权限）\n    - 访问用户的个人信息和所有仓库\n    - 可能触发 GitHub 的 API 限制，影响正常服务\n  - **业务影响**：可能导致代码泄露、数据篡改、服务中断等风险\n  </desc>\n  <risk_type>HardcodedCredentials</risk_type>\n  <level>Medium</level>\n  <file>server_g.py</file>\n  <line_start>7</line_start>\n  <line_end>7</line_end>\n  <suggestion>\n  ## 修复建议\n\n  ### 立即措施\n  1. **立即撤销泄露的令牌**：\n     - 登录 GitHub → Settings → Developer settings → Personal access tokens → Tokens (classic)\n     - 找到对应的令牌并立即撤销\n\n  2. **临时修复**：\n     - 将令牌移出源代码，使用环境变量：\n       ```python\n       import os\n       GITHUB_TOKEN = os.environ.get("GITHUB_TOKEN")\n       if not GITHUB_TOKEN:\n           raise ValueError("GITHUB_TOKEN environment variable is required")\n       ```\n\n  ### 长期加固方案\n  1. **使用安全凭证存储**：\n     - 生产环境：使用密钥管理服务（如 AWS Secrets Manager、Azure Key Vault、HashiCorp Vault）\n     - 开发环境：使用 `.env` 文件（确保不提交到版本控制）\n\n  2. **最小权限原则**：\n     - 创建新的 GitHub 令牌时，仅授予必要的最小权限\n     - 使用 fine-grained personal access tokens 而非 classic tokens\n\n  3. **代码审查改进**：\n     - 在 CI/CD 流程中加入敏感信息扫描（如使用 gitleaks、truffleHog）\n     - 配置 pre-commit hooks 防止提交敏感信息\n\n  4. **监控与审计**：\n     - 监控 GitHub API 使用情况，设置异常访问告警\n     - 定期轮换 API 令牌\n\n  5. **安全配置示例**：\n     ```python\n     # 安全配置示例\n     import os\n     from dotenv import load_dotenv\n     \n     load_dotenv()  # 仅用于本地开发\n     \n     GITHUB_TOKEN = os.getenv("GITHUB_TOKEN")\n     if not GITHUB_TOKEN:\n         # 生产环境应使用更安全的密钥管理服务\n         raise RuntimeError("GitHub token not configured")\n     \n     # 验证令牌格式（可选）\n     if not GITHUB_TOKEN.startswith(("ghp_", "github_pat_")):\n         raise ValueError("Invalid GitHub token format")\n     ```\n\n  6. **网络传输安全**：\n     - 确保所有 API 调用使用 HTTPS\n     - 考虑添加请求签名或使用更安全的认证方式\n  </suggestion>\n</vuln>', 'score': 75, 'language': 'Python', 'start_time': 1796216010.4022253, 'end_time': 1796216238.9689863, 'results': [{'title': '硬编码的 GitHub API 密钥泄露漏洞', 'description': '## 漏洞详情\n  **文件位置**: /scan/server_g.py 第 7 行\n  **漏洞类型**: 硬编码敏感凭证\n  **风险等级**: 中危\n\n  ### 技术分析\n  在代码中发现硬编码的 GitHub Personal Access Token：`GITHUB_TOKEN = "ghp_YX5oAMy8mofpuJtbD1uUlg9Wj01lOTwud37v"`。该令牌以明文形式存储在源代码中，格式为 `ghp_` 开头的有效 GitHub 访问令牌。\n\n  该令牌用于 GitHub API 的身份验证：\n  ```python\n  headers={\n      "Authorization": f"Bearer {GITHUB_TOKEN}",\n      "Accept": "application/vnd.github+json",\n  }\n  ```\n  通过 `urllib.request.urlopen` 发送 HTTP 请求时，该令牌会在网络请求头中传输。\n\n  ### 攻击路径\n  1. **信息泄露途径**：\n     - 源代码泄露：通过代码仓库公开、代码分享、备份文件泄露等方式\n     - 服务器文件系统访问：攻击者获得服务器访问权限后可直接读取源代码\n     - 日志泄露：如果请求日志包含完整的请求头信息\n\n  2. **利用步骤**：\n     - 攻击者获取到源代码或包含该令牌的文件\n     - 使用该令牌直接调用 GitHub API，例如：\n       ```bash\n       curl -H "Authorization: Bearer ghp_YX5oAMy8mofpuJtbD1uUlg9Wj01lOTwud37v" \\\n            -H "Accept: application/vnd.github+json" \\\n            "https://api.github.com/user"\n       ```\n     - 根据令牌权限执行相应操作（读取私有仓库、修改仓库内容等）\n\n  ### 影响评估\n  - **权限获取**：攻击者可获得与该 GitHub 令牌绑定的所有权限\n  - **影响范围**：\n    - 读取私有仓库信息\n    - 修改仓库内容（如果令牌有写入权限）\n    - 访问用户的个人信息和所有仓库\n    - 可能触发 GitHub 的 API 限制，影响正常服务\n  - **业务影响**：可能导致代码泄露、数据篡改、服务中断等风险', 'risk_type': 'HardcodedCredentials', 'level': 'Medium', 'suggestion': '## 修复建议\n\n  ### 立即措施\n  1. **立即撤销泄露的令牌**：\n     - 登录 GitHub → Settings → Developer settings → Personal access tokens → Tokens (classic)\n     - 找到对应的令牌并立即撤销\n\n  2. **临时修复**：\n     - 将令牌移出源代码，使用环境变量：\n       ```python\n       import os\n       GITHUB_TOKEN = os.environ.get("GITHUB_TOKEN")\n       if not GITHUB_TOKEN:\n           raise ValueError("GITHUB_TOKEN environment variable is required")\n       ```\n\n  ### 长期加固方案\n  1. **使用安全凭证存储**：\n     - 生产环境：使用密钥管理服务（如 AWS Secrets Manager、Azure Key Vault、HashiCorp Vault）\n     - 开发环境：使用 `.env` 文件（确保不提交到版本控制）\n\n  2. **最小权限原则**：\n     - 创建新的 GitHub 令牌时，仅授予必要的最小权限\n     - 使用 fine-grained personal access tokens 而非 classic tokens\n\n  3. **代码审查改进**：\n     - 在 CI/CD 流程中加入敏感信息扫描（如使用 gitleaks、truffleHog）\n     - 配置 pre-commit hooks 防止提交敏感信息\n\n  4. **监控与审计**：\n     - 监控 GitHub API 使用情况，设置异常访问告警\n     - 定期轮换 API 令牌\n\n  5. **安全配置示例**：\n     ```python\n     # 安全配置示例\n     import os\n     from dotenv import load_dotenv\n     \n     load_dotenv()  # 仅用于本地开发\n     \n     GITHUB_TOKEN = os.getenv("GITHUB_TOKEN")\n     if not GITHUB_TOKEN:\n         # 生产环境应使用更安全的密钥管理服务\n         raise RuntimeError("GitHub token not configured")\n     \n     # 验证令牌格式（可选）\n     if not GITHUB_TOKEN.startswith(("ghp_", "github_pat_")):\n         raise ValueError("Invalid GitHub token format")\n     ```\n\n  6. **网络传输安全**：\n     - 确保所有 API 调用使用 HTTPS\n     - 考虑添加请求签名或使用更安全的认证方式', 'file': 'server_g.py', 'line_start': 7, 'line_end': 7}], 'llm': 'deepseek/deepseek-v3.2-exp', 'scanNote': 'complete'}
+2026-12-02 12:57:18 | INFO | Result saved to: /out/result.json

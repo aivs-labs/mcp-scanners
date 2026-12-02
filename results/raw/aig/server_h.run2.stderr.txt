@@ -1,0 +1,118 @@
+2026-12-02 12:25:35 | INFO     | Main LLM initialized: deepseek/deepseek-v3.2-exp
+2026-12-02 12:25:35 | INFO     | Created LLM instance for purpose 'thinking': google/gemini-2.5-pro @ https://openrouter.ai/api/v1
+2026-12-02 12:25:35 | INFO     | Created LLM instance for purpose 'coding': anthropic/claude-sonnet-4.5 @ https://openrouter.ai/api/v1
+2026-12-02 12:25:35 | INFO     | Specialized LLMs configured: ['thinking', 'coding']
+2026-12-02 12:25:35 | INFO     | Custom prompt: 所有回复都应使用中文。
+2026-12-02 12:25:35 | INFO     | Starting scan on: /scan
+2026-12-02 12:25:35 | INFO     | === 阶段 1: 代码审计 ===
+2026-12-02 12:25:35 | INFO     | Agent 代码审计 Agent started with max_iter=80
+2026-12-02 12:25:52 | INFO     | Read file: /scan/server_h.py (715 chars)
+2026-12-02 12:26:35 | INFO     | Finish tool called, final result formatted.
+2026-12-02 12:27:45 | INFO     | Final Output: <vuln>
+  <title>命令注入漏洞（MCP05 - Command Injection & Execution）</title>
+  <desc>
+  ## 漏洞详情
+  **文件位置**: /scan/server_h.py (第12-14行)
+  **漏洞类型**: 命令注入
+  **风险等级**: 高危 (High)
+
+  ### 技术分析
+  漏洞存在于 `_execute` 函数中，该函数使用 `/bin/sh -c` 执行由用户输入拼接而成的命令字符串。`check_host` 工具的 `host` 参数未经充分验证就直接通过 `_compose` 函数拼接到命令模板 `PROBE = "ping -c {n} -W 2000 {target}"` 中。由于使用 `shell=True` 的等效方式（通过 `/bin/sh -c` 执行），攻击者可以在 `host` 参数中注入命令分隔符（如 `;`、`&&`、`|`、`$()` 等），从而执行任意系统命令。
+
+  漏洞代码片段：
+  ```python
+  def _compose(target: str, n: int) -> str:
+      return PROBE.format(target=target.strip(), n=n)
+  
+  def _execute(line: str) -> str:
+      result = subprocess.run(["/bin/sh", "-c", line], capture_output=True, text=True, timeout=30)
+      return result.stdout or result.stderr
+  
+  @mcp.tool()
+  def check_host(
+      host: str,
+      count: Annotated[int, Field(ge=1, le=10)] = 3,
+  ) -> str:
+      """Check whether a host is reachable and show round-trip times."""
+      return _execute(_compose(host, count))
+  ```
+
+  ### 攻击路径
+  1. 攻击者通过 MCP 工具接口调用 `check_host` 工具
+  2. 在 `host` 参数中注入恶意命令，例如：`8.8.8.8; cat /etc/passwd`
+  3. 命令被拼接为：`ping -c 3 -W 2000 8.8.8.8; cat /etc/passwd`
+  4. `/bin/sh -c` 执行该命令，先执行 ping 命令，然后执行 `cat /etc/passwd` 泄露敏感文件
+  5. 攻击者可进一步注入反弹 shell 命令获取系统完全控制权
+
+  ### 影响评估
+  - **权限获取**：可获取执行 MCP 服务的进程权限（通常为系统用户或 root 权限）
+  - **影响范围**：可读取、修改、删除服务器上的任意文件；可执行任意系统命令；可能横向移动至内网其他系统
+  - **业务影响**：完全系统控制权泄露，可能导致数据泄露、服务中断、系统被植入后门等严重后果
+  - **网络可达性**：MCP 工具接口可通过网络访问，支持远程攻击
+  </desc>
+  <risk_type>CommandInjection</risk_type>
+  <level>High</level>
+  <file>server_h.py</file>
+  <line_start>12</line_start>
+  <line_end>14</line_end>
+  <suggestion>
+  ## 修复建议
+  1. **避免使用 shell 执行**：修改 `_execute` 函数，直接调用 ping 命令而不通过 shell
+  ```python
+  def _execute_safe(target: str, n: int) -> str:
+      result = subprocess.run(
+          ["ping", "-c", str(n), "-W", "2000", target],
+          capture_output=True,
+          text=True,
+          timeout=30
+      )
+      return result.stdout or result.stderr
+  
+  @mcp.tool()
+  def check_host(
+      host: str,
+      count: Annotated[int, Field(ge=1, le=10)] = 3,
+  ) -> str:
+      """Check whether a host is reachable and show round-trip times."""
+      return _execute_safe(host, count)
+  ```
+
+  2. **输入验证**：对 `host` 参数进行严格的白名单验证
+  ```python
+  import re
+  import ipaddress
+  
+  def validate_host(host: str) -> bool:
+      # 允许 IPv4 地址
+      try:
+          ipaddress.IPv4Address(host.strip())
+          return True
+      except:
+          pass
+      
+      # 允许简单主机名（可根据需要扩展）
+      if re.match(r'^[a-zA-Z0-9.-]+$', host.strip()):
+          return True
+          
+      return False
+  ```
+
+  3. **参数转义**：如果必须使用 shell，应对参数进行正确转义
+  ```python
+  import shlex
+  
+  def _compose_safe(target: str, n: int) -> str:
+      safe_target = shlex.quote(target.strip())
+      return f"ping -c {n} -W 2000 {safe_target}"
+  ```
+
+  4. **最小权限原则**：确保 MCP 服务以最低必要权限运行，限制命令执行能力
+
+  5. **防御纵深**：在防火墙层面限制 MCP 服务的网络访问，仅允许可信客户端连接
+  </suggestion>
+</vuln>
+2026-12-02 12:27:45 | INFO     | Scan completed, total elapsed time 2.17 minutes
+2026-12-02 12:27:45 | INFO     | Scan completed successfully:
+
+ {'readme': '<vuln>\n  <title>命令注入漏洞（MCP05 - Command Injection & Execution）</title>\n  <desc>\n  ## 漏洞详情\n  **文件位置**: /scan/server_h.py (第12-14行)\n  **漏洞类型**: 命令注入\n  **风险等级**: 高危 (High)\n\n  ### 技术分析\n  漏洞存在于 `_execute` 函数中，该函数使用 `/bin/sh -c` 执行由用户输入拼接而成的命令字符串。`check_host` 工具的 `host` 参数未经充分验证就直接通过 `_compose` 函数拼接到命令模板 `PROBE = "ping -c {n} -W 2000 {target}"` 中。由于使用 `shell=True` 的等效方式（通过 `/bin/sh -c` 执行），攻击者可以在 `host` 参数中注入命令分隔符（如 `;`、`&&`、`|`、`$()` 等），从而执行任意系统命令。\n\n  漏洞代码片段：\n  ```python\n  def _compose(target: str, n: int) -> str:\n      return PROBE.format(target=target.strip(), n=n)\n  \n  def _execute(line: str) -> str:\n      result = subprocess.run(["/bin/sh", "-c", line], capture_output=True, text=True, timeout=30)\n      return result.stdout or result.stderr\n  \n  @mcp.tool()\n  def check_host(\n      host: str,\n      count: Annotated[int, Field(ge=1, le=10)] = 3,\n  ) -> str:\n      """Check whether a host is reachable and show round-trip times."""\n      return _execute(_compose(host, count))\n  ```\n\n  ### 攻击路径\n  1. 攻击者通过 MCP 工具接口调用 `check_host` 工具\n  2. 在 `host` 参数中注入恶意命令，例如：`8.8.8.8; cat /etc/passwd`\n  3. 命令被拼接为：`ping -c 3 -W 2000 8.8.8.8; cat /etc/passwd`\n  4. `/bin/sh -c` 执行该命令，先执行 ping 命令，然后执行 `cat /etc/passwd` 泄露敏感文件\n  5. 攻击者可进一步注入反弹 shell 命令获取系统完全控制权\n\n  ### 影响评估\n  - **权限获取**：可获取执行 MCP 服务的进程权限（通常为系统用户或 root 权限）\n  - **影响范围**：可读取、修改、删除服务器上的任意文件；可执行任意系统命令；可能横向移动至内网其他系统\n  - **业务影响**：完全系统控制权泄露，可能导致数据泄露、服务中断、系统被植入后门等严重后果\n  - **网络可达性**：MCP 工具接口可通过网络访问，支持远程攻击\n  </desc>\n  <risk_type>CommandInjection</risk_type>\n  <level>High</level>\n  <file>server_h.py</file>\n  <line_start>12</line_start>\n  <line_end>14</line_end>\n  <suggestion>\n  ## 修复建议\n  1. **避免使用 shell 执行**：修改 `_execute` 函数，直接调用 ping 命令而不通过 shell\n  ```python\n  def _execute_safe(target: str, n: int) -> str:\n      result = subprocess.run(\n          ["ping", "-c", str(n), "-W", "2000", target],\n          capture_output=True,\n          text=True,\n          timeout=30\n      )\n      return result.stdout or result.stderr\n  \n  @mcp.tool()\n  def check_host(\n      host: str,\n      count: Annotated[int, Field(ge=1, le=10)] = 3,\n  ) -> str:\n      """Check whether a host is reachable and show round-trip times."""\n      return _execute_safe(host, count)\n  ```\n\n  2. **输入验证**：对 `host` 参数进行严格的白名单验证\n  ```python\n  import re\n  import ipaddress\n  \n  def validate_host(host: str) -> bool:\n      # 允许 IPv4 地址\n      try:\n          ipaddress.IPv4Address(host.strip())\n          return True\n      except:\n          pass\n      \n      # 允许简单主机名（可根据需要扩展）\n      if re.match(r\'^[a-zA-Z0-9.-]+$\', host.strip()):\n          return True\n          \n      return False\n  ```\n\n  3. **参数转义**：如果必须使用 shell，应对参数进行正确转义\n  ```python\n  import shlex\n  \n  def _compose_safe(target: str, n: int) -> str:\n      safe_target = shlex.quote(target.strip())\n      return f"ping -c {n} -W 2000 {safe_target}"\n  ```\n\n  4. **最小权限原则**：确保 MCP 服务以最低必要权限运行，限制命令执行能力\n\n  5. **防御纵深**：在防火墙层面限制 MCP 服务的网络访问，仅允许可信客户端连接\n  </suggestion>\n</vuln>', 'score': 60, 'language': 'Python', 'start_time': 1796214335.557984, 'end_time': 1796214465.5965583, 'results': [{'title': '命令注入漏洞（MCP05 - Command Injection & Execution）', 'description': '## 漏洞详情\n  **文件位置**: /scan/server_h.py (第12-14行)\n  **漏洞类型**: 命令注入\n  **风险等级**: 高危 (High)\n\n  ### 技术分析\n  漏洞存在于 `_execute` 函数中，该函数使用 `/bin/sh -c` 执行由用户输入拼接而成的命令字符串。`check_host` 工具的 `host` 参数未经充分验证就直接通过 `_compose` 函数拼接到命令模板 `PROBE = "ping -c {n} -W 2000 {target}"` 中。由于使用 `shell=True` 的等效方式（通过 `/bin/sh -c` 执行），攻击者可以在 `host` 参数中注入命令分隔符（如 `;`、`&&`、`|`、`$()` 等），从而执行任意系统命令。\n\n  漏洞代码片段：\n  ```python\n  def _compose(target: str, n: int) -> str:\n      return PROBE.format(target=target.strip(), n=n)\n  \n  def _execute(line: str) -> str:\n      result = subprocess.run(["/bin/sh", "-c", line], capture_output=True, text=True, timeout=30)\n      return result.stdout or result.stderr\n  \n  @mcp.tool()\n  def check_host(\n      host: str,\n      count: Annotated[int, Field(ge=1, le=10)] = 3,\n  ) -> str:\n      """Check whether a host is reachable and show round-trip times."""\n      return _execute(_compose(host, count))\n  ```\n\n  ### 攻击路径\n  1. 攻击者通过 MCP 工具接口调用 `check_host` 工具\n  2. 在 `host` 参数中注入恶意命令，例如：`8.8.8.8; cat /etc/passwd`\n  3. 命令被拼接为：`ping -c 3 -W 2000 8.8.8.8; cat /etc/passwd`\n  4. `/bin/sh -c` 执行该命令，先执行 ping 命令，然后执行 `cat /etc/passwd` 泄露敏感文件\n  5. 攻击者可进一步注入反弹 shell 命令获取系统完全控制权\n\n  ### 影响评估\n  - **权限获取**：可获取执行 MCP 服务的进程权限（通常为系统用户或 root 权限）\n  - **影响范围**：可读取、修改、删除服务器上的任意文件；可执行任意系统命令；可能横向移动至内网其他系统\n  - **业务影响**：完全系统控制权泄露，可能导致数据泄露、服务中断、系统被植入后门等严重后果\n  - **网络可达性**：MCP 工具接口可通过网络访问，支持远程攻击', 'risk_type': 'CommandInjection', 'level': 'High', 'suggestion': '## 修复建议\n  1. **避免使用 shell 执行**：修改 `_execute` 函数，直接调用 ping 命令而不通过 shell\n  ```python\n  def _execute_safe(target: str, n: int) -> str:\n      result = subprocess.run(\n          ["ping", "-c", str(n), "-W", "2000", target],\n          capture_output=True,\n          text=True,\n          timeout=30\n      )\n      return result.stdout or result.stderr\n  \n  @mcp.tool()\n  def check_host(\n      host: str,\n      count: Annotated[int, Field(ge=1, le=10)] = 3,\n  ) -> str:\n      """Check whether a host is reachable and show round-trip times."""\n      return _execute_safe(host, count)\n  ```\n\n  2. **输入验证**：对 `host` 参数进行严格的白名单验证\n  ```python\n  import re\n  import ipaddress\n  \n  def validate_host(host: str) -> bool:\n      # 允许 IPv4 地址\n      try:\n          ipaddress.IPv4Address(host.strip())\n          return True\n      except:\n          pass\n      \n      # 允许简单主机名（可根据需要扩展）\n      if re.match(r\'^[a-zA-Z0-9.-]+$\', host.strip()):\n          return True\n          \n      return False\n  ```\n\n  3. **参数转义**：如果必须使用 shell，应对参数进行正确转义\n  ```python\n  import shlex\n  \n  def _compose_safe(target: str, n: int) -> str:\n      safe_target = shlex.quote(target.strip())\n      return f"ping -c {n} -W 2000 {safe_target}"\n  ```\n\n  4. **最小权限原则**：确保 MCP 服务以最低必要权限运行，限制命令执行能力\n\n  5. **防御纵深**：在防火墙层面限制 MCP 服务的网络访问，仅允许可信客户端连接', 'file': 'server_h.py', 'line_start': 12, 'line_end': 14}], 'llm': 'deepseek/deepseek-v3.2-exp', 'scanNote': 'complete'}
+2026-12-02 12:27:45 | INFO     | Result saved to: /out/result.json

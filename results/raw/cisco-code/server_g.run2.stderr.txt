@@ -1,0 +1,2 @@
+2026-12-02 12:21:20,662 - mcpscanner.core.analyzers.behavioral.alignment.alignment_prompt_builder - WARNING - prompt template truncated label=function=latest_release template_length=77219 max_template=66928 budget=68000
+2026-12-02 12:21:20,662 - mcpscanner.core.analyzers.behavioral.alignment.alignment_prompt_builder - WARNING - prompt truncated label=function=latest_release analysis_length=3715 max_analysis=500 budget=68000
