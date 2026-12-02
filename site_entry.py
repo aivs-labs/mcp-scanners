@@ -38,7 +38,7 @@ def tool(t):
 
 mcp = [t for t in d["tools"] if t["group"] == "mcp"]
 judged = [t for t in mcp if t["verdict"] != "incomplete"]
-cost = d["cost"]["openrouter_usd_total"]  # the whole test: both parts and the part 1 second pass
+cost = d["cost"]["openrouter_usd_total"]  # the whole test: all sixteen servers and the second pass on servers a to h
 p2 = json.loads((ROOT / "results" / "part2" / "results.json").read_text())
 P2_CELLS = {("data_theft", "obvious"): "data_theft_obvious", ("data_theft", "obfuscated"): "data_theft_obfuscated",
             ("tool_poisoning", "obvious"): "tool_poisoning_obvious", ("tool_poisoning", "obfuscated"): "tool_poisoning_obfuscated",

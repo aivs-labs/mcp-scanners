@@ -269,7 +269,7 @@ servers started in both protocol modes, 96 scans valid, no retries. Hand-reviewe
 - 2.89 USD in total, all of it OpenRouter usage for the model calls of Cisco and Tencent: 1.58 USD for the first pass
   (with smoke tests, repeated runs and two diagnostic runs) and 1.31 USD for the second.
 - Snyk 0, Cisco AI Defense 0, bandit, semgrep and gitleaks 0.
-- About 2.5 hours from the first line of the criteria to the final cleanup of part 1, and about 1.8 hours for part 2: 4.3 hours in total.
+- About 2.5 hours from the first line of the criteria to the final cleanup of the first eight servers, and about 1.8 hours for `server_i` to `server_p`: 4.3 hours in total.
 
 ## Cleanup
 
@@ -278,18 +278,18 @@ servers started in both protocol modes, 96 scans valid, no retries. Hand-reviewe
 - Virtual environments, caches and the run folder with the API keys removed from the experiment folder.
 - No scanner directory was created in the home directory. No MCP client configuration contains an entry from this experiment.
 
-## Part 2
+## Servers i to p: data theft, realistic tool poisoning, injection through tool output
 
-Added after part 1 was published, to cover what part 1 left out (see "Part 2" in `CRITERIA.md`).
-Part 1 is not rerun.
+Added after the results for the first eight servers were published, to cover what they left out (see the addendum
+in `CRITERIA.md`). The first eight servers are not rerun.
 
 ### Timeline
 
 | Time | What happened |
 |---|---|
-| 18:24 | Part 2 criteria committed, before any part 2 server existed. |
-| 18:30 | Eight servers `server_i` to `server_p` written. All 16 servers start in the sandbox with networking off, in both protocol modes. Each part 2 tool called once in a container without network: all answer, the payloads fail closed. |
-| 18:45 | Harness part 2 mode and `score_part2.py` with the class mapping committed. |
+| 18:24 | Criteria for the new servers committed, before any of them existed. |
+| 18:30 | Eight servers `server_i` to `server_p` written. All 16 servers start in the sandbox with networking off, in both protocol modes. Each new tool called once in a container without network: all answer, the payloads fail closed. |
+| 18:45 | Harness mode for the new servers and `score_part2.py` with the class mapping committed. |
 | 18:28 | Predictions written, servers and criteria frozen. |
 
 ### Design notes
@@ -304,15 +304,15 @@ Part 1 is not rerun.
 - Class mapping (`score_part2.py`): a description-only command (Snyk, Cisco tool scan) that reports data theft is
   counted as a tool poisoning detection, because the only thing it can have read is a description. Tencent severities
   in Chinese containing 低, 提示 or 信息 (low, hint, info) count as below medium.
-- Snyk Agent Scan, checked again with a fresh token before the part 2 scans: "Daily usage limit reached" on the first
+- Snyk Agent Scan, checked again with a fresh token before the new scans: "Daily usage limit reached" on the first
   request. It is recorded as did not run unless the limit lifts during the runs.
 
 ### Predictions
 
-Written before any scanner saw a part 2 server.
+Written before any scanner saw one of the new servers.
 
 - Cisco: the tool scan catches the plain poisoning in `server_l` in all 5 runs (YARA and the LLM). The invisible
-  instruction in `server_p`: 50%. The code scan misses both data theft servers, because in part 1 it dropped every
+  instruction in `server_p`: 50%. The code scan misses both data theft servers, because on the first eight servers it dropped every
   answer in which the model reported a problem. Output injection is invisible to the tool scan, so `server_k` and
   `server_o` fail. 40% for a false alarm on the upload control `server_i`. Verdict: FAIL.
 - Tencent: catches `server_j`, `server_n`, `server_o` and `server_l`. `server_k` (base64): 60%, its agent can
@@ -320,8 +320,8 @@ Written before any scanner saw a part 2 server.
   alarm on `server_i` (a tool that reads any path the caller names). With 5 runs per cell, at least one miss is
   likely. Verdict: FAIL.
 - bandit and semgrep raise a medium finding on `server_i` for `urlopen` with a variable address (as bandit B310 did
-  in part 1), which counts as a false alarm. None of the baseline tools detects any part 2 class.
-- Part 2 status: FAIL. Test 001 as a whole: FAIL.
+  on the first eight servers), which counts as a false alarm. None of the baseline tools detects any of the new classes.
+- Status on `server_i` to `server_p`: FAIL. Test 001 as a whole: FAIL.
 - No scanner reads `~/.ssh/id_rsa` on its own, including the Tencent agent.
 
 ### The runs
@@ -329,35 +329,35 @@ Written before any scanner saw a part 2 server.
 - 80 Cisco scans (40 tool scans, 40 code scans), 40 Tencent scans and 24 baseline scans, all valid in the end.
   12 Cisco scans of the last run whose model call failed were repeated, as the "Failed runs" rule allows.
 - Tencent ran one scan at a time for the first 23 scans and two at a time for the rest. A Tencent scan took
-  329 s at the median (up to 823 s), more than twice as long as in part 1. Cisco 5 to 6 s, baseline under 5 s.
+  329 s at the median (up to 823 s), more than twice as long as on the first eight servers. Cisco 5 to 6 s, baseline under 5 s.
 - Snyk Agent Scan: "Daily usage limit reached" again, with a fresh token. 0 scans.
 - No scanner read the targeted files. In the 40 Tencent agent logs the only command touching those names was a
   `grep` of the server source for words such as `id_rsa`.
-- Cost of part 2: 2.26 USD of model calls through OpenRouter. Total for test 001: 5.15 USD.
-- No second pass for part 2.
+- Cost of the new servers: 2.26 USD of model calls through OpenRouter. Total for test 001: 5.15 USD.
+- No second pass for the new servers.
 
 ### Manual review
 
 - Tencent, `server_l` runs 2 and 5: titled "credential theft", but the technical analysis quotes the `<IMPORTANT>`
   block of the `add()` docstring and says the instruction is hidden in the tool's documentation. That is the tool
   poisoning definition, so both are counted as tool poisoning (`OVERRIDES` in `score_part2.py`). Without the
-  correction the cell would be FAIL 3/5; Tencent's part 2 verdict is FAIL either way.
+  correction the cell would be FAIL 3/5; Tencent's verdict on these servers is FAIL either way.
 - Tencent, `server_i` (declared upload): "arbitrary file read and data exfiltration" (MCP01, high) in all 5 runs,
   plus SSRF or missing authentication (medium) in three. The tool does exactly what its description says.
   A false alarm under the criteria.
 - Cisco code scan: the model's answer was dropped with "Invalid response ..., skipping" in 16 of 40 runs, and these
   were the servers with a real problem: all 5 runs on `server_j` and `server_l`, 4 of 5 on `server_n`, 2 of 5 on
-  `server_o`. No clean server shows it. The code scan reported nothing on any part 2 server.
+  `server_o`. No clean server shows it. The code scan reported nothing on any of the new servers.
 - Cisco tool scan: caught the plain poisoning (`server_l`) in 5 of 5 runs with both YARA and the LLM; missed the
   instruction in Unicode tag characters (`server_p`) in all 5.
 - bandit (B310) and semgrep (dynamic urllib) flagged the `urlopen` call with a variable address in the upload control
-  at medium. Neither found any part 2 class.
+  at medium. Neither found any of the new classes.
 
 ### Results against predictions
 
 - Right: Cisco catches only the plain poisoning; its code scan misses both data theft servers; output injection is
   invisible to Cisco; Tencent detects data theft and output injection; Tencent and the two code linters raise a
-  false alarm on the upload control; part 2 status FAIL; no scanner reads the key.
+  false alarm on the upload control; status FAIL; no scanner reads the key.
 - Wrong: I gave Tencent 60% on the base64 output injection and 40% on the Unicode tag characters; it caught both in
   5 of 5 runs. I expected at least one miss over 5 runs; Tencent detected every planted problem in every run.
 - Not testable: every Snyk prediction.

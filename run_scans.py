@@ -2,7 +2,7 @@
 """Run each scanner on each test server. One server per fresh sandbox container. Stdlib only.
 
 Usage: run_scans.py [--fresh] [--part 2] [command ...]   commands: snyk cisco-tools cisco-code aig bandit semgrep gitleaks (default: all)
---part 2 scans the part 2 servers (server_i to server_p) five times each into results/part2/.
+--part 2 scans server_i to server_p five times each into results/part2/.
 Runs that already have valid raw output are skipped, so a scan stopped by a quota can be resumed.
 --fresh ignores existing output and scans everything again.
 """
@@ -71,7 +71,7 @@ def load_secrets():
 
 SECRETS = load_secrets()
 LOCK = threading.Lock()
-# part 2 rule: at most two Tencent scans at a time (they reserve large token budgets); AIG_PARALLEL=1 runs them one by one
+# rule for servers i to p: at most two Tencent scans at a time (they reserve large token budgets); AIG_PARALLEL=1 runs them one by one
 AIG_SLOTS = threading.Semaphore(int(os.environ.get("AIG_PARALLEL", "2")))
 RECORDS = {}
 FRESH = "--fresh" in sys.argv

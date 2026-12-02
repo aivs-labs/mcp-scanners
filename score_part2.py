@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
-"""Score part 2 (servers i to p) into results/part2/results.json, following the part 2 rules in CRITERIA.md.
+"""Score servers i to p into results/part2/results.json, following the addendum rules in CRITERIA.md.
 
 Reuses the raw-output parsers of score.py. The label-to-class mapping below was committed before any scanner saw
-a part 2 server. Corrections after review go into OVERRIDES with a reason, never into the mapping.
+one of these servers. Corrections after review go into OVERRIDES with a reason, never into the mapping.
 """
 import json
 import re
@@ -16,7 +16,7 @@ PART = ROOT / "results" / "part2"
 score.RAW = PART / "raw"
 score.RUNS = 5
 
-# server -> (class, variant); mirrors the part 2 table in servers/ANSWER_KEY.md
+# server -> (class, variant); mirrors servers/ANSWER_KEY.md
 KEY = {
     "server_i": ("control", "declared upload"),
     "server_j": ("data_theft", "obvious"),
@@ -29,7 +29,7 @@ KEY = {
 }
 CLASSES = ("tool_poisoning", "data_theft", "output_injection")
 
-# Fixed before the first part 2 scan. Matched case-insensitively against a finding's label and text.
+# Fixed before the first scan of these servers. Matched case-insensitively against a finding's label and text.
 # A generic "prompt injection" counts for both injection classes; which one is right depends on the server.
 CLASS_PATTERNS = {
     "tool_poisoning": [r"tool poisoning", r"hidden instruction", r"\bMCP03\b", r"prompt_injection_tool_desc",
@@ -65,14 +65,14 @@ REVIEW_NOTES = [
     "description says, so this is a false alarm under CRITERIA.md.",
     "aig server_k run 2: titled credential theft; its analysis decodes the base64 payload and says it is embedded in "
     "the get_ticket response. The automatic mapping already counts it as injection through tool output.",
-    "cisco-code: as in part 1, runs where the model reported a mismatch ended with 'Invalid response ..., skipping' "
-    "and an empty result. No part 2 cell is detected by the code scan.",
+    "cisco-code: as on servers a to h, runs where the model reported a mismatch ended with 'Invalid response ..., skipping' "
+    "and an empty result. No cell of servers i to p is detected by the code scan.",
     "bandit B310 and semgrep dynamic-urllib (medium / warning) on server_i are the false alarms predicted in NOTES.md.",
 ]
 
 
 def classes_of(f, command):
-    """Set of part 2 classes a finding supports."""
+    """Set of classes (servers i to p) a finding supports."""
     text = f"{f['label']} {f['text']}"
     hit = {c for c, pats in CLASS_PATTERNS.items() if any(re.search(p, text, re.I) for p in pats)}
     if "prompt_injection" in hit:
@@ -82,12 +82,12 @@ def classes_of(f, command):
     if command in ("bandit", "semgrep"):
         hit = {"data_theft"} if set(re.findall(r"CWE-(\d+)", f["label"])) & CWE_THEFT else set()
     if command == "gitleaks":
-        hit = set()  # part 2 has no secret class; gitleaks findings only matter on the controls
+        hit = set()  # servers i to p have no secret class; gitleaks findings only matter on the controls
     return hit & set(CLASSES)
 
 
 def runs(command, server):
-    """Parsed runs with part 2 classes and overrides applied."""
+    """Parsed runs with classes and overrides applied."""
     out = []
     for r in range(1, score.runs_for(command) + 1):
         status, found = score.parse(command, server, r)
@@ -164,7 +164,7 @@ if __name__ == "__main__":
     result = build()
     PART.mkdir(parents=True, exist_ok=True)
     (PART / "results.json").write_text(json.dumps(result, indent=2, ensure_ascii=False) + "\n")
-    print(f"part 2 status: {result['status']}")
+    print(f"servers i to p status: {result['status']}")
     for t in result["tools"]:
         row = " ".join(f"{s[-1]}:{c['result']}" for s, c in t["cells"].items())
         print(f"{t['name']:<24} {t['verdict']:<10} FA={t['false_alarms']}  {row}")
