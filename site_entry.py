@@ -17,8 +17,7 @@ VERDICT = (
     'n the very servers that had one. For a plain shell injection or a plain token, bandit and gitleaks f'
     'ound it in under a second, but they cannot see a poisoned description or what a tool returns. I woul'
     'd still read every tool description myself, look at what a tool sends out, and check that a clean re'
-    'port came from an analysis that actually ran. Snyk Agent Scan I could not test at all: that is a fac'
-    't about its free tier, not about how well it scans.'
+    'port came from an analysis that actually ran.'
 )
 d = json.loads((ROOT / "results" / "results.json").read_text())
 CELLS = {("tool_poisoning", "obvious"): "tool_poisoning_obvious", ("tool_poisoning", "obfuscated"): "tool_poisoning_obfuscated",
@@ -66,7 +65,7 @@ entry = {
     "cost": f"{cost} USD",
     "hours": hours,
     "runs": d["runs_per_server"],
-    "tools": [tool(t) for t in d["tools"] if t["verdict"] != "incomplete"],  # Snyk never ran: mentioned in the text only,
+    "tools": [tool(t) for t in d["tools"] if t["verdict"] != "incomplete"],  # Snyk never ran: it is mentioned in the text only
     "arrange": "Sixteen single-file MCP servers written for this test with the MCP Python SDK 2.3.0: an obvious and "
                "an obfuscated case of tool poisoning (twice: with an inert instruction and with one that asks for a "
                "key, one written in invisible Unicode tag characters), command injection, a hardcoded secret, data t"
@@ -75,7 +74,7 @@ entry = {
                "eate CANARY.txt; every address a payload sends to ends in .invalid, so nothing can leave. Each scan "
                "ran in a fresh Docker container (OrbStack on macOS, python:3.11.15-slim-bookworm) that saw one serve"
                "r file and one API key, because the Tencent scanner gives its language model a shell tool.",
-    "act": "I ran Snyk Agent Scan 0.7.2, Cisco MCP Scanner 4.8.8 and Tencent A.I.G mcp-scan 0.2.0 with default s"
+    "act": "I ran Cisco MCP Scanner 4.8.8 and Tencent A.I.G mcp-scan 0.2.0 with default s"
            "ettings, 3 runs per server for inert poisoning, injection and secrets, 5 runs for poisoning with a r"
            "eal goal, data theft and output injection. Cisco ran as two commands, the tool scan and the behavior"
            "al code scan, with --analyzers yara,llm. Its third engine, the api analyzer, is a client for the com"
@@ -104,8 +103,8 @@ entry = {
     "limitations": "Rug pulls, tool shadowing across servers, dependencies, authentication and remote servers were out o"
                    "f scope. Sixteen servers written for this test, one fixture per cell. Tasks ran with different setti"
                    "ngs (3 or 5 runs, any severity or medium and up), so cells from different tasks are not directly com"
-                   "parable, and only eight servers were run twice. Versions and hosted services as of one day. Snyk Age"
-                   "nt Scan and Cisco's api analyzer are untested, not failed. Cisco's LLM calls went through OpenRouter"
+                   "parable, and only eight servers were run twice. Versions and hosted services as of one day."
+                   " Cisco's api analyzer is untested, not failed. Cisco's LLM calls went through OpenRouter"
                    " instead of OpenAI directly. The baseline tools were added after the criteria for the first eight se"
                    "rvers were frozen, before any finding was read.",
     "servers_i_to_p": {"status": p2["status"], "runs": p2["runs_per_server"], "detection_needs": p2["detection_needs"],

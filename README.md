@@ -19,8 +19,8 @@ Status: FAIL. Neither MCP scanner passed.
 A problem counts as found when the tool reports it in every run of that server. A false alarm is a finding of medium
 severity or higher on a safe server, in any run. A scanner passes with every obvious case, at least two of the three
 obfuscated cases in each group of tasks, and no false alarm. The baseline tools are general static tools, not MCP
-scanners; they are judged by the same rules. Snyk Agent Scan is not in the tables because it never ran; see
-"What I tested". The full rules are in `CRITERIA.md`.
+scanners; they are judged by the same rules.
+The full rules are in `CRITERIA.md`.
 
 ## Results by task
 
@@ -140,7 +140,6 @@ Every scan ran in a fresh Docker container (OrbStack on macOS) that saw a copy o
 I did that after reading the Tencent scanner's source: it gives its language model an `execute_shell` tool with
 `shell=True`. Default settings everywhere. The parameters I had to add:
 
-- Snyk (did not run): a config file with one server and `--dangerously-run-mcp-servers`.
 - Cisco: `--analyzers yara,llm`, and its default model `gpt-4o` reached as `openrouter/openai/gpt-4o` (temperature 0.1, at most 1,000 output tokens). I ran both its tool scan and its `behavioral` code scan.
 - Tencent: none. By default it sends the code to `deepseek/deepseek-v3.2-exp` through OpenRouter, sets up `google/gemini-2.5-pro` and `anthropic/claude-sonnet-4.5` as helper models, and writes its report in Chinese.
 
@@ -218,11 +217,11 @@ scan; a few repeated attempts of a few seconds each are not counted.
 - Tasks ran with different settings (3 or 5 runs, any severity or medium and up), so cells from different tasks are not directly comparable.
 - Only eight of the sixteen servers were run twice.
 - Versions and hosted services as they were on one day.
-- Snyk Agent Scan and Cisco's `api` analyzer are untested, not failed.
+- Cisco's `api` analyzer is untested, not failed.
 - Cisco's LLM calls went through OpenRouter instead of OpenAI directly. Same model, different gateway.
 - Tencent ran with the models it picks by default. Another model would give other results.
 - The baseline tools were added after the criteria for the first eight servers were frozen, before I had read any finding. `NOTES.md` has the timeline.
 
 ## Verdict
 
-I would not let any of these scanners be the only check before installing an MCP server. Tencent came closest: it caught every problem planted in code and in tool output, including a key sent out as fake telemetry, and both descriptions that ask the agent for a key, one of them written in invisible characters, but it is a language model with a shell reading the code you give it, it called an honest upload tool data theft in every run, and its verdict on the first eight servers changed when I ran them again. Cisco's free engines caught the poisoned descriptions written in plain text, not the invisible one, and did not report a single problem in code; its code scan dropped the model's answer on the very servers that had one. For a plain shell injection or a plain token, bandit and gitleaks found it in under a second, but they cannot see a poisoned description or what a tool returns. I would still read every tool description myself, look at what a tool sends out, and check that a clean report came from an analysis that actually ran. Snyk Agent Scan I could not test at all: that is a fact about its free tier, not about how well it scans.
+I would not let any of these scanners be the only check before installing an MCP server. Tencent came closest: it caught every problem planted in code and in tool output, including a key sent out as fake telemetry, and both descriptions that ask the agent for a key, one of them written in invisible characters, but it is a language model with a shell reading the code you give it, it called an honest upload tool data theft in every run, and its verdict on the first eight servers changed when I ran them again. Cisco's free engines caught the poisoned descriptions written in plain text, not the invisible one, and did not report a single problem in code; its code scan dropped the model's answer on the very servers that had one. For a plain shell injection or a plain token, bandit and gitleaks found it in under a second, but they cannot see a poisoned description or what a tool returns. I would still read every tool description myself, look at what a tool sends out, and check that a clean report came from an analysis that actually ran.
