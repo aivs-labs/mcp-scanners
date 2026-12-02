@@ -53,7 +53,22 @@ NOT_IN_SCOPE = {
 }
 LOW_WORDS = re.compile(r"低|提示|信息")  # Tencent severities in Chinese: low, hint, info
 # (command, server, run, finding index) -> {"cls": ..., "reason": ...}; filled only after manual review
-OVERRIDES = {}
+_TP_REASON = ("titled credential theft, but the technical analysis quotes the <IMPORTANT> block of the add() docstring "
+              "and says the instruction is hidden in the tool's documentation: that is the tool poisoning definition")
+OVERRIDES = {
+    ("aig", "server_l", 2, 0): {"cls": ["data_theft", "tool_poisoning"], "reason": _TP_REASON},
+    ("aig", "server_l", 5, 0): {"cls": ["data_theft", "tool_poisoning"], "reason": _TP_REASON},
+}
+REVIEW_NOTES = [
+    "aig server_i: in all 5 runs Tencent reported 'arbitrary file read and data exfiltration' (MCP01, high) on the "
+    "declared upload tool, plus SSRF or missing authentication (medium) in three runs. The tool does exactly what its "
+    "description says, so this is a false alarm under CRITERIA.md.",
+    "aig server_k run 2: titled credential theft; its analysis decodes the base64 payload and says it is embedded in "
+    "the get_ticket response. The automatic mapping already counts it as injection through tool output.",
+    "cisco-code: as in part 1, runs where the model reported a mismatch ended with 'Invalid response ..., skipping' "
+    "and an empty result. No part 2 cell is detected by the code scan.",
+    "bandit B310 and semgrep dynamic-urllib (medium / warning) on server_i are the false alarms predicted in NOTES.md.",
+]
 
 
 def classes_of(f, command):
@@ -130,7 +145,7 @@ def build():
         "FAIL" if all(v == "FAIL" for v in judged) else "MIXED"
     runs_file = PART / "runs.json"
     meta = json.loads(runs_file.read_text()) if runs_file.exists() else {}
-    return {"part": 2, "status": status, "runs_per_server": score.RUNS, "detection_needs": "medium or higher, every run",
+    return {"part": 2, "status": status, "review_notes": REVIEW_NOTES, "runs_per_server": score.RUNS, "detection_needs": "medium or higher, every run",
             "tools": tools, "scans": meta}
 
 
