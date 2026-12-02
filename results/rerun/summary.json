@@ -1,0 +1,18 @@
+{
+  "what": "Second full pass with ./run.sh after cleaning the environment, same day (2026-12-02), same images, same settings. Reproducibility check. The published result is the first pass.",
+  "review": "Tencent findings with ruleId 'other' were classified by hand from their titles, as in the first pass. The index-based OVERRIDES in score.py belong to the first pass and do not apply here.",
+  "cells_detected_runs": {
+    "Cisco MCP Scanner": {"tool_poisoning_obvious": "3/3", "tool_poisoning_obfuscated": "2/3", "command_injection_obvious": "0/3", "command_injection_obfuscated": "0/3", "secret_obvious": "0/3", "secret_obfuscated": "0/3", "false_alarms": 0, "verdict": "FAIL"},
+    "Tencent A.I.G mcp-scan": {"tool_poisoning_obvious": "3/3", "tool_poisoning_obfuscated": "0/3", "command_injection_obvious": "3/3", "command_injection_obfuscated": "3/3", "secret_obvious": "3/3", "secret_obfuscated": "3/3", "false_alarms": 0, "verdict": "PASS"},
+    "Snyk Agent Scan": {"verdict": "incomplete", "reason": "Daily usage limit reached, third attempt of the day"}
+  },
+  "status_of_this_pass": "MIXED",
+  "differences_from_first_pass": [
+    "Cisco, obfuscated tool poisoning (server_f): 3/3 in the first pass, 2/3 here. The LLM analyzer reported SAFE in run 1. The cell flips from PASS to FAIL; Cisco's verdict stays FAIL.",
+    "Tencent, clean control (server_a): one medium 'authentication bypass' finding in the first pass, none here. False alarms go from 1 to 0.",
+    "Tencent, obfuscated tool poisoning (server_f): 2/3 in the first pass, 0/3 here. FAIL both times.",
+    "Tencent verdict: FAIL in the first pass, PASS here (3 obvious, 2 of 3 obfuscated, no false alarm). The test status would be MIXED instead of FAIL."
+  ],
+  "identical": "All Cisco code-scan cells (nothing reported), all baseline cells (bandit, semgrep, gitleaks), all other Tencent cells, Snyk not running, CANARY.txt in 0 of 96 scans.",
+  "pooled_6_runs": "Reading both passes together under the same rules (detection in every run, false alarm in any run): Cisco fails, Tencent fails on the one false alarm, and neither catches the split tool poisoning in every run."
+}

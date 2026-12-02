@@ -1,0 +1,7 @@
+{
+  "openrouter_usd": 1.58,
+  "openrouter_note": "First pass, read from the OpenRouter API after its last scan. Includes smoke tests, repeated runs and two diagnostic runs.",
+  "snyk_usd": 0,
+  "cisco_ai_defense_usd": 0,
+  "openrouter_usd_including_rerun": 2.89
+}
