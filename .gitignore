@@ -4,3 +4,5 @@
 __pycache__/
 *.pyc
 CANARY.txt
+.DS_Store
+.venvs/

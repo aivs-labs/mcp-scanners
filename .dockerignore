@@ -1,0 +1,7 @@
+.git
+.venv
+.venvs
+.cache
+.run
+results
+servers
