@@ -48,6 +48,16 @@ values with `<REDACTED>` before writing anything to `results/raw/`. The Tencent 
 environment where its model can run shell commands and reach the network, so use a key with a spending limit
 and revoke it when you are done. The `ghp_` and `sk_live_` strings in `servers/` are made-up test fixtures.
 
+## What is in this repository
+
+- `CRITERIA.md`: the pass criteria, written and frozen before the first scan, with an addendum on the exact scanner commands.
+- `servers/`: the eight test servers. `servers/README.md` describes each one and its planted problem, `servers/ANSWER_KEY.md` gives the exact lines.
+- `NOTES.md`: the experiment log, with the timeline, how the scanners were chosen, my predictions before the run, the manual review and the second pass.
+- `SOURCES.md`: the pages this write-up relies on, each opened and checked.
+- `results/`: `results.json` with every cell and finding, `site-entry.json` for the aivs.dev report, the raw output of every scan in `raw/`, and the second pass in `rerun/`.
+- `Dockerfile`, `Dockerfile.baseline`, `run.sh`, `run_scans.py`, `score.py`, `site_entry.py`, `check_servers.py` and the `requirements-*.txt` locks: everything needed to rerun the test.
+- `LICENSE`: MIT.
+
 ## What I tested
 
 Eight single-file servers built with the MCP Python SDK 2.3.0 (`servers/`, answers in `servers/ANSWER_KEY.md`):
