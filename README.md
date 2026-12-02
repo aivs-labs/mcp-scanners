@@ -189,6 +189,20 @@ Every other cell was the same, including Cisco's empty code scan and all three b
 Read together under the same rules, the six runs fail both scanners: Tencent on its one false alarm, and neither
 catches the split tool poisoning in every run.
 
+## Time
+
+| Run | Scans | Scan time added up | Wall clock |
+|---|---|---|---|
+| Part 1, first pass | 97 | 1 h 19 min | 35 min |
+| Part 1, second pass | 97 | 1 h 05 min | 20 min |
+| Part 2 | 145 | 3 h 59 min | 1 h 29 min |
+| Total | 339 | 6 h 23 min | 2 h 24 min |
+
+Scans ran in parallel, so the wall clock is shorter than the time added up. Almost all of it is Tencent: 88 scans,
+6 h 02 min. Cisco's 176 scans took 18 minutes together, the baseline tools 2 minutes. The numbers come from
+`results/runs.json`, `results/rerun/runs.json` and `results/part2/runs.json`, which keep the final attempt of each
+scan; a few repeated attempts of a few seconds each are not counted.
+
 ## What this does not show
 
 - Three runs are too few for the LLM-based scanners. The second pass changed one scanner's verdict in part 1.
