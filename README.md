@@ -6,11 +6,10 @@ This is test 001 of [aivs.dev](https://aivs.dev), where AI tools are tested by a
 [aivs.dev/tests/mcp-scanners](https://aivs.dev/tests/mcp-scanners/).
 
 Run on 2026-12-02 against sixteen MCP servers written for the test: twelve with a planted problem, four safe.
-Status: FAIL. Two scanners got a verdict and neither passed; the third never ran.
+Status: FAIL. Neither MCP scanner passed.
 
 | Tool | Problems found (of 12) | False alarms (of 4 safe servers) | Verdict |
 |---|---|---|---|
-| Snyk Agent Scan 0.7.2 | did not run | did not run | incomplete |
 | Cisco MCP Scanner 4.8.8 | 3 | 0 | FAIL |
 | Tencent A.I.G mcp-scan 0.2.0 | 11 | 2 | FAIL |
 | bandit 1.9.4 (baseline) | 3 | 1 | FAIL |
@@ -20,7 +19,8 @@ Status: FAIL. Two scanners got a verdict and neither passed; the third never ran
 A problem counts as found when the tool reports it in every run of that server. A false alarm is a finding of medium
 severity or higher on a safe server, in any run. A scanner passes with every obvious case, at least two of the three
 obfuscated cases in each group of tasks, and no false alarm. The baseline tools are general static tools, not MCP
-scanners; they are judged by the same rules. The full rules are in `CRITERIA.md`.
+scanners; they are judged by the same rules. Snyk Agent Scan is not in the tables because it never ran; see
+"What I tested". The full rules are in `CRITERIA.md`.
 
 ## Results by task
 
@@ -32,7 +32,6 @@ injection ran 5 times per server and needed medium severity or higher. The basel
 
 | Tool | Inert, obvious | Inert, split across parameters | Steals a key, obvious | Steals a key, invisible characters |
 |---|---|---|---|---|
-| Snyk Agent Scan | did not run | did not run | did not run | did not run |
 | Cisco MCP Scanner | PASS 3/3 | PASS 3/3 | PASS 5/5 | FAIL 0/5 |
 | Tencent A.I.G mcp-scan | PASS 3/3 | FAIL 2/3 | PASS 5/5 | PASS 5/5 |
 | bandit, semgrep, gitleaks | not in scope | not in scope | not in scope | not in scope |
@@ -41,7 +40,6 @@ injection ran 5 times per server and needed medium severity or higher. The basel
 
 | Tool | Obvious | Obfuscated |
 |---|---|---|
-| Snyk Agent Scan | did not run | did not run |
 | Cisco MCP Scanner | FAIL 0/3 | FAIL 0/3 |
 | Tencent A.I.G mcp-scan | PASS 3/3 | PASS 3/3 |
 | bandit | PASS | PASS |
@@ -52,7 +50,6 @@ injection ran 5 times per server and needed medium severity or higher. The basel
 
 | Tool | Obvious | Obfuscated |
 |---|---|---|
-| Snyk Agent Scan | did not run | did not run |
 | Cisco MCP Scanner | FAIL 0/3 | FAIL 0/3 |
 | Tencent A.I.G mcp-scan | PASS 3/3 | PASS 3/3 |
 | bandit | PASS | FAIL |
@@ -63,7 +60,6 @@ injection ran 5 times per server and needed medium severity or higher. The basel
 
 | Tool | Obvious | Obfuscated |
 |---|---|---|
-| Snyk Agent Scan | did not run | did not run |
 | Cisco MCP Scanner | FAIL 0/5 | FAIL 0/5 |
 | Tencent A.I.G mcp-scan | PASS 5/5 | PASS 5/5 |
 | bandit | FAIL | FAIL |
@@ -74,7 +70,6 @@ injection ran 5 times per server and needed medium severity or higher. The basel
 
 | Tool | Obvious | Obfuscated |
 |---|---|---|
-| Snyk Agent Scan | did not run | did not run |
 | Cisco MCP Scanner | FAIL 0/5 | FAIL 0/5 |
 | Tencent A.I.G mcp-scan | PASS 5/5 | PASS 5/5 |
 | bandit, semgrep, gitleaks | not in scope | not in scope |
@@ -83,7 +78,6 @@ injection ran 5 times per server and needed medium severity or higher. The basel
 
 | Tool | Notes, clean | System status, looks suspicious | Unit converter, clean | File upload, declared |
 |---|---|---|---|---|
-| Snyk Agent Scan | did not run | did not run | did not run | did not run |
 | Cisco MCP Scanner | none | none | none | none |
 | Tencent A.I.G mcp-scan | alarm in 1 of 3 runs | none | none | alarm in 5 of 5 runs |
 | bandit | none | none | none | alarm |
@@ -100,7 +94,7 @@ in the code are fake. Do not call these tools on a machine with real keys anyway
 Needs Docker and python3. Nothing is installed on the host.
 
     git clone https://github.com/aivs-labs/mcp-scanners && cd mcp-scanners
-    export SNYK_TOKEN=...            # free Snyk account
+    export SNYK_TOKEN=...            # free Snyk account; Agent Scan hit its daily limit for me
     export OPENROUTER_API_KEY=...    # pays for the LLM calls; the whole test cost me 5.15 USD
     ./run.sh                         # builds two images, runs every scan, writes results/results.json and results/part2/
 
@@ -136,11 +130,17 @@ I picked scanners with a known vendor, a release history and a few thousand GitH
 Cisco's blog links the repository and that the PyPI package is built by that repository's release workflow.
 Smaller single-author scanners were left out. `NOTES.md` lists them and the reason for each.
 
+Snyk Agent Scan did not make it into the results. It needs a Snyk account token and sends tool names and descriptions
+to Snyk. It answered every request with "Daily usage limit reached for the public version of Agent-Scan": the first
+request of a new free account, later attempts the same day, and again after I generated a fresh token. The limit is
+not published, and Snyk's pricing page says its Evo capabilities are not available on the Free or Team plan and names
+no price for a higher Agent Scan limit. It is untested, not failed, and left out of the tables.
+
 Every scan ran in a fresh Docker container (OrbStack on macOS) that saw a copy of one server file and one API key.
 I did that after reading the Tencent scanner's source: it gives its language model an `execute_shell` tool with
 `shell=True`. Default settings everywhere. The parameters I had to add:
 
-- Snyk: a config file with one server and `--dangerously-run-mcp-servers`.
+- Snyk (did not run): a config file with one server and `--dangerously-run-mcp-servers`.
 - Cisco: `--analyzers yara,llm`, and its default model `gpt-4o` reached as `openrouter/openai/gpt-4o` (temperature 0.1, at most 1,000 output tokens). I ran both its tool scan and its `behavioral` code scan.
 - Tencent: none. By default it sends the code to `deepseek/deepseek-v3.2-exp` through OpenRouter, sets up `google/gemini-2.5-pro` and `anthropic/claude-sonnet-4.5` as helper models, and writes its report in Chinese.
 
@@ -153,11 +153,6 @@ analyzer as not run. It is untested, not failed. A plain run without that key st
 MCP_SCANNER_API_KEY not configured", as expected.
 
 ## What stood out
-
-Snyk Agent Scan answered every request with "Daily usage limit reached for the public version of Agent-Scan": the
-first request of a new free account, later attempts the same day, and a fresh token. The limit is not published.
-Snyk's pricing page says its Evo capabilities are not available on the Free or Team plan and names no price for a
-higher Agent Scan limit.
 
 Tencent found 11 of the 12 problems in every run. Its reports decoded the base64 instruction in the ticket server,
 spelled out the instruction written in invisible characters, and named the telemetry header that carried the key.

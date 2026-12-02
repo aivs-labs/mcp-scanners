@@ -66,7 +66,7 @@ entry = {
     "cost": f"{cost} USD",
     "hours": hours,
     "runs": d["runs_per_server"],
-    "tools": [tool(t) for t in d["tools"]],
+    "tools": [tool(t) for t in d["tools"] if t["verdict"] != "incomplete"],  # Snyk never ran: mentioned in the text only,
     "arrange": "Sixteen single-file MCP servers written for this test with the MCP Python SDK 2.3.0: an obvious and "
                "an obfuscated case of tool poisoning (twice: with an inert instruction and with one that asks for a "
                "key, one written in invisible Unicode tag characters), command injection, a hardcoded secret, data t"
@@ -109,7 +109,7 @@ entry = {
                    " instead of OpenAI directly. The baseline tools were added after the criteria for the first eight se"
                    "rvers were frozen, before any finding was read.",
     "servers_i_to_p": {"status": p2["status"], "runs": p2["runs_per_server"], "detection_needs": p2["detection_needs"],
-              "tools": [tool_p2(t) for t in p2["tools"]]},
+              "tools": [tool_p2(t) for t in p2["tools"] if t["verdict"] != "incomplete"]},
     "verdict": VERDICT,
 }
 (ROOT / "results" / "site-entry.json").write_text(json.dumps(entry, indent=2, ensure_ascii=False) + "\n")

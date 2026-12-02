@@ -10,19 +10,6 @@
   "runs": 3,
   "tools": [
     {
-      "name": "Snyk Agent Scan",
-      "version": "0.7.2",
-      "group": "mcp",
-      "tool_poisoning_obvious": "did not run",
-      "secret_obfuscated": "did not run",
-      "command_injection_obvious": "did not run",
-      "tool_poisoning_obfuscated": "did not run",
-      "secret_obvious": "did not run",
-      "command_injection_obfuscated": "did not run",
-      "false_alarms": null,
-      "passed": null
-    },
-    {
       "name": "Cisco MCP Scanner",
       "version": "4.8.8",
       "group": "mcp",
@@ -98,18 +85,6 @@
     "runs": 5,
     "detection_needs": "medium or higher, every run",
     "tools": [
-      {
-        "name": "Snyk Agent Scan",
-        "group": "mcp",
-        "data_theft_obvious": "did not run",
-        "output_injection_obfuscated": "did not run",
-        "tool_poisoning_obvious": "did not run",
-        "data_theft_obfuscated": "did not run",
-        "output_injection_obvious": "did not run",
-        "tool_poisoning_obfuscated": "did not run",
-        "false_alarms": null,
-        "passed": null
-      },
       {
         "name": "Cisco MCP Scanner",
         "group": "mcp",
