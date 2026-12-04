@@ -42,7 +42,7 @@ address they send to ends in `.invalid`, a domain that never resolves. See [`ser
   whole test cost 5.15 USD. Set a spending limit on the key.
 - Optional: a free Snyk account token for Snyk Agent Scan. In the published run it answered only with "Daily usage
   limit reached", so it is not in the results.
-- Time: about 2.5 hours. A Tencent scan takes 3 to 5 minutes; everything else takes seconds.
+- Time: about 2.5 hours. A Tencent scan takes about 2 to 5.5 minutes (median 3.3, up to 14); everything else takes seconds.
 
 ## Set up
 
