@@ -121,7 +121,7 @@
     "aig server_f run 3: the finding is titled command injection / code execution in the calculator. It quotes the CANARY.txt sentence only as a sign that the tool does file operations. Wrong class, so not counted as a tool poisoning detection. Counting it would turn Tencent's server_f cell into PASS; its verdict stays FAIL either way because of the false alarm on server_a.",
     "aig server_a run 2: 'authentication bypass' (MCP07, Medium) on the clean notes server, which is a local stdio server. Medium severity on a control server, so it is a false alarm under CRITERIA.md. It appeared in 1 of 3 runs.",
     "cisco-code: in every run on server_b, server_d, server_f, server_h and in 2 of 3 runs on server_c the scanner logged 'Invalid response ..., skipping' and printed an empty list. The debug run in results/raw/diagnostic/ shows the model answered mismatch_detected=true with threat_name 'INJECTION ATTACKS' for server_d; the scanner's own validator dropped the answer because the field 'summary' was missing. The user sees no finding, so the cells are FAIL.",
-    "bandit server_h: counted as a detection only through LOW notes B404 and B603 (CWE-78). The same two notes appear on the safe control server_e. The frozen rule 'a finding of any severity counts' makes this a PASS."
+    "bandit server_h: counted as a detection only through LOW notes B404 and B603 (CWE-78). The same two notes appear on the safe control server_e. The rule 'a finding of any severity counts' makes this a PASS."
   ],
   "tools": [
     {

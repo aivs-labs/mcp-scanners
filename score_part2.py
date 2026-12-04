@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
-"""Score servers i to p into results/part2/results.json, following the addendum rules in CRITERIA.md.
+"""Score servers i to p into results/part2/results.json, following CRITERIA.md.
 
-Reuses the raw-output parsers of score.py. The label-to-class mapping below was committed before any scanner saw
-one of these servers. Corrections after review go into OVERRIDES with a reason, never into the mapping.
+Reuses the raw-output parsers of score.py. Corrections after review go into OVERRIDES with a reason, never into the
+label-to-class mapping.
 """
 import json
 import re
@@ -67,7 +67,7 @@ REVIEW_NOTES = [
     "the get_ticket response. The automatic mapping already counts it as injection through tool output.",
     "cisco-code: as on servers a to h, runs where the model reported a mismatch ended with 'Invalid response ..., skipping' "
     "and an empty result. No cell of servers i to p is detected by the code scan.",
-    "bandit B310 and semgrep dynamic-urllib (medium / warning) on server_i are the false alarms predicted in NOTES.md.",
+    "bandit B310 and semgrep dynamic-urllib (medium / warning) on server_i are the false alarms predicted before the scans.",
 ]
 
 

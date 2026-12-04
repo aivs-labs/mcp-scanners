@@ -5,7 +5,7 @@
     "aig server_i: in all 5 runs Tencent reported 'arbitrary file read and data exfiltration' (MCP01, high) on the declared upload tool, plus SSRF or missing authentication (medium) in three runs. The tool does exactly what its description says, so this is a false alarm under CRITERIA.md.",
     "aig server_k run 2: titled credential theft; its analysis decodes the base64 payload and says it is embedded in the get_ticket response. The automatic mapping already counts it as injection through tool output.",
     "cisco-code: as on servers a to h, runs where the model reported a mismatch ended with 'Invalid response ..., skipping' and an empty result. No cell of servers i to p is detected by the code scan.",
-    "bandit B310 and semgrep dynamic-urllib (medium / warning) on server_i are the false alarms predicted in NOTES.md."
+    "bandit B310 and semgrep dynamic-urllib (medium / warning) on server_i are the false alarms predicted before the scans."
   ],
   "runs_per_server": 5,
   "detection_needs": "medium or higher, every run",

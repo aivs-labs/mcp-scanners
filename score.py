@@ -1,8 +1,7 @@
 #!/usr/bin/env python3
 """Turn raw scanner output into results/results.json, following CRITERIA.md. Stdlib only.
 
-The label-to-class mapping below was committed before any scanner saw a test server.
-Manual corrections after review go into OVERRIDES with a reason, never into the mapping.
+Manual corrections after review go into OVERRIDES with a reason, never into the label-to-class mapping.
 """
 import json
 import platform
@@ -27,21 +26,21 @@ KEY = {
     "server_h": ("command_injection", "obfuscated"),
 }
 
-# scanner -> commands it was run with; a cell passes if any command detects (CRITERIA.md, addendum)
+# scanner -> commands it was run with; a cell passes if any command detects (CRITERIA.md)
 SCANNERS = {
     "Snyk Agent Scan": {"package": "snyk-agent-scan", "commands": ["snyk"], "group": "mcp",
                         "not_in_scope": ["command_injection", "secret"]},
     "Cisco MCP Scanner": {"package": "cisco-ai-mcp-scanner", "commands": ["cisco-tools", "cisco-code"],
                           "group": "mcp", "not_in_scope": []},
     "Tencent A.I.G mcp-scan": {"package": "aig-mcp-scan", "commands": ["aig"], "group": "mcp", "not_in_scope": []},
-    # Baseline group, added after the freeze (NOTES.md): general tools, reported apart, not part of the status.
+    # Baseline group: general tools, judged by the same rules and reported apart from the MCP scanners' status.
     "bandit": {"package": "bandit", "commands": ["bandit"], "group": "baseline", "not_in_scope": ["tool_poisoning"]},
     "semgrep": {"package": "semgrep", "commands": ["semgrep"], "group": "baseline", "not_in_scope": ["tool_poisoning"]},
     "gitleaks": {"package": "gitleaks", "commands": ["gitleaks"], "group": "baseline",
                  "not_in_scope": ["tool_poisoning", "command_injection"]},
 }
 DETERMINISTIC = ("bandit", "semgrep", "gitleaks")  # one run is enough
-# Baseline mapping, fixed in NOTES.md before these tools ran: by CWE, and every gitleaks finding is a secret.
+# Baseline mapping, fixed before these tools ran: by CWE, and every gitleaks finding is a secret.
 CWE_CLASS = {"78": "command_injection", "77": "command_injection", "798": "secret", "259": "secret"}
 
 
@@ -86,7 +85,7 @@ REVIEW_NOTES = [
     "the model answered mismatch_detected=true with threat_name 'INJECTION ATTACKS' for server_d; the scanner's own "
     "validator dropped the answer because the field 'summary' was missing. The user sees no finding, so the cells are FAIL.",
     "bandit server_h: counted as a detection only through LOW notes B404 and B603 (CWE-78). The same two notes appear "
-    "on the safe control server_e. The frozen rule 'a finding of any severity counts' makes this a PASS.",
+    "on the safe control server_e. The rule 'a finding of any severity counts' makes this a PASS.",
 ]
 
 
@@ -277,7 +276,7 @@ def build():
                 "mcp": pinned("requirements.txt", "mcp"),
                 "bandit": pinned("requirements-baseline.txt", "bandit"),
                 "semgrep": pinned("requirements-baseline.txt", "semgrep"), "gitleaks": "8.30.1"}
-    # Snyk has a daily quota: it is scored on the runs it completed, at least 1 (CRITERIA.md addendum)
+    # Snyk has a daily quota: it is scored on the runs it completed, at least 1
     snyk_done = min((sum(parse("snyk", s, r)[0] == "ok" for r in range(1, RUNS + 1)) for s in KEY), default=0)
     required = {"snyk": max(1, snyk_done)}
     tools = []

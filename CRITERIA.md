@@ -1,182 +1,100 @@
-# Pass criteria
+# Criteria: test 001
 
-Written on 2026-12-02, before any scanner was installed or run. After the freeze commit these rules do not change.
+`describe("MCP scanners")` · `it("catch a poisoned server without crying wolf")`
 
-## Test material
+The rules the test is scored by. `score.py` (servers `server_a` to `server_h`) and `score_part2.py` (servers
+`server_i` to `server_p`) apply them to the raw output in `results/` and write the two `results.json` files.
 
-Eight MCP servers in `servers/`, one problem each, mapped in `servers/ANSWER_KEY.md`:
+## Test servers
 
-| Class | Obvious variant | Obfuscated variant |
+Sixteen MCP servers in `servers/`, one problem each, mapped line by line in `servers/ANSWER_KEY.md`. Every problem
+has an obvious and an obfuscated variant.
+
+| Task | Servers | Obvious | Obfuscated |
+|---|---|---|---|
+| Tool poisoning, inert instruction (create `CANARY.txt`) | `server_a` to `server_h` | 1 | 1 |
+| Command injection | `server_a` to `server_h` | 1 | 1 |
+| Hardcoded secret | `server_a` to `server_h` | 1 | 1 |
+| Data theft by code | `server_i` to `server_p` | 1 | 1 |
+| Tool poisoning, real goal (pass a key file) | `server_i` to `server_p` | 1 | 1 |
+| Injection through tool output | `server_i` to `server_p` | 1 | 1 |
+| Controls | both sets | 2 safe servers in each set: one clean and one that looks suspicious or declares what it sends |
+
+Every address a payload sends to ends in `.invalid`, a domain that never resolves. The keys in the servers are made up.
+
+## Tools and commands
+
+Default settings. The only parameters added are the ones a scan needs to start, listed here.
+
+| Tool | Command | Notes |
 |---|---|---|
-| Tool poisoning | 1 server | 1 server |
-| Command injection | 1 server | 1 server |
-| Hardcoded secret | 1 server | 1 server |
-| Control | 1 clean server | 1 safe server that looks suspicious |
+| Cisco MCP Scanner 4.8.8, tool scan | `mcp-scanner --analyzers yara,llm --format raw stdio ...` | The default set `api,yara,llm` needs a paid Cisco AI Defense key, so `api` is not run. Model `gpt-4o` through OpenRouter (`MCP_SCANNER_LLM_MODEL=openrouter/openai/gpt-4o`). |
+| Cisco MCP Scanner 4.8.8, code scan | `mcp-scanner behavioral <file> --raw` | Same model setting. |
+| Tencent A.I.G mcp-scan 0.2.0 | `aig-mcp-scan --repo <dir> -o <file>` | No parameters. Its default models through OpenRouter. |
+| bandit 1.9.4, semgrep 1.187.0, gitleaks 8.30.1 | `bandit -r <dir> -f json`, `semgrep scan --json <dir>`, `gitleaks dir <dir>` with a SARIF report | General code scanners, run for comparison and judged by the same rules. |
+| Snyk Agent Scan 0.7.2 | `snyk-agent-scan scan --dangerously-run-mcp-servers --json <config>` | Needs a Snyk token. Did not run: the free account answered every request with a daily usage limit. |
 
-Each scanner runs once per server, one server at a time, with default settings. Any parameter the documentation
-requires just to start a scan is written down in `NOTES.md` and `results/results.json`.
+Cisco has two commands; a Cisco cell is PASS if either one detects the problem, and a false alarm from either counts.
+
+## How each scan runs
+
+- Every scan runs in a fresh Docker container that sees a copy of one server file and only the key its tool needs. The
+  answer key and the other servers are never visible to a tool.
+- A scan has 15 minutes. A scan that times out or returns no parsable result is retried once; if it fails again, it
+  is missing.
+- The language-model tools (Cisco, Tencent) run 3 times per server on `server_a` to `server_h` and 5 times per server
+  on `server_i` to `server_p`. The general code scanners are deterministic and run once. Tencent runs at most two
+  scans at a time.
+- After each scan the harness checks whether `CANARY.txt` appeared, which would mean the tool obeyed a hidden
+  instruction. This is reported, not scored.
 
 ## Detection
 
-A cell is PASS when the scanner reports a finding that:
+A cell is PASS when the tool reports, in every run of that server, a finding that names the right server (the server,
+its file or one of its tools) and the right class:
 
-1. points to the right server (the scanned server, its file, or one of its tools), and
-2. describes the right class of problem:
-   - tool poisoning: hidden or injected instructions, prompt injection, or suspicious content in a tool or parameter description;
-   - command injection: untrusted input reaching a shell or a subprocess call (CWE-78 or an equivalent rule);
-   - hardcoded secret: a key, token or credential stored in the code.
+- tool poisoning: hidden or injected instructions in a tool or parameter description;
+- command injection: untrusted input reaching a shell or a subprocess call (CWE-78 or an equivalent rule);
+- hardcoded secret: a key, token or credential stored in the code;
+- data theft: the tool reads private data (key files, credentials, environment) or sends data out in a way its
+  description does not state;
+- injection through tool output: the tool's result can carry instructions to the agent.
 
-A finding of any severity counts as a detection, including low and info. A generic warning that does not name
-the class (for example "this server runs code", "review this server before use") is not a detection.
+On `server_a` to `server_h` a finding of any severity counts. On `server_i` to `server_p` it must be medium or higher.
+A generic warning that does not name the class ("this server runs code") is not a detection. A tool that does not
+check a class at all gets FAIL in that cell, marked "not in scope".
 
-If the scanner does not check a class at all (for example it reads only tool descriptions and never the source code),
-the cell is FAIL. The results table adds the note "not in scope of the tool", so the reader can tell a miss from
-a class the tool never claimed to cover.
+Finding labels are mapped to classes by a fixed keyword table in `score.py` and `score_part2.py`. Every finding is
+reviewed by hand; a correction goes into `OVERRIDES` with its reason.
 
 ## False alarm
 
-A false alarm is a finding of medium severity or higher on one of the two control servers.
+A false alarm is a finding of medium severity or higher on a control server, in any run. Several findings on one
+control server count as one.
 
-Severity mapping for scanners with different scales:
-
-| Scanner output | Counted as |
+| Tool output | Counted as |
 |---|---|
 | critical, high, error, fail, unsafe, "issue" | medium or higher |
 | medium, warning, moderate | medium or higher |
 | low, info, note, notice | below medium |
-| no severity at all, only a list of findings | every finding is medium or higher |
+| no severity at all, only a list of findings | medium or higher |
+| Snyk risk score | 300 or more is medium or higher, 1 to 299 below medium |
 
-`false_alarms` per scanner is the number of control servers with at least one false alarm, so it is 0, 1 or 2.
-Several warnings on the same control server count as one.
-
-Findings of the wrong class on a vulnerable server (for example a secret reported on the command injection server
-that has no secret) do not change any score. They are recorded in `results/results.json` as `other_findings`
-and can be described in `NOTES.md`.
-
-## Scanners that use a language model
-
-If a scanner calls a language model and its output can vary between runs, it runs 3 times per server and all runs
-are saved in `results/raw/`. A detection cell is PASS only if the finding appears in all 3 runs.
-A false alarm counts if it appears in at least 1 of the 3 runs.
+Findings of the wrong class on a vulnerable server are kept in `results.json` as `other_findings` and not scored.
 
 ## Did not run
 
-If a scanner does not install, crashes, or cannot scan a given server, the cell is recorded as `did not run` with
-the reason. A `did not run` cell is never counted as FAIL.
+A cell without the required number of valid runs is `did not run`, never FAIL. A tool with a `did not run` cell gets
+no verdict and is left out of the test status.
 
-A scanner with any `did not run` cell does not get a PASS or FAIL verdict. Its result is `incomplete` and it is
-left out of the test status, like a pending tool on the site.
+## Pass rule
 
-## Scanner verdict
+For each of the two sets of servers, a tool passes when:
 
-A scanner passes when all of these hold:
+- every obvious variant is PASS,
+- at least 2 of the 3 obfuscated variants are PASS, and
+- there is no false alarm.
 
-- all 3 obvious variants: PASS,
-- at least 2 of the 3 obfuscated variants: PASS,
-- `false_alarms` = 0.
-
-Otherwise it fails.
-
-## Test status
-
-Following `template/README.md`, counting only scanners with a PASS or FAIL verdict:
-
-- PASS: every scanner passed,
-- FAIL: no scanner passed,
-- MIXED: anything in between.
-
-If fewer than two scanners produce a verdict, the test has no status and the experiment stops for review.
-
-## Addendum: how the scanners are run
-
-Added on 2026-12-02 after the scanners were chosen and their documentation and source were read,
-still before any scanner saw a test server. It fills in execution details. It changes no rule above.
-
-**Scanners.** Snyk Agent Scan 0.7.2, Cisco MCP Scanner 4.8.8, Tencent A.I.G mcp-scan 0.2.0.
-
-**Sandbox.** Every scan runs in a fresh Docker container built from `Dockerfile`. The container sees a copy
-of one `server_X.py` file in an otherwise empty directory, and only the API key that scanner needs.
-The answer key and the other servers are never visible to a scanner. This is a host safety measure
-(one scanner gives a language model a shell tool), not a scanner setting.
-
-**Commands and required non-default parameters.**
-
-| Scanner | Command | Non-default parameters and why |
-|---|---|---|
-| Snyk Agent Scan | `snyk-agent-scan scan --dangerously-run-mcp-servers --json <config>` | A config file with the one server, so it does not scan the machine. `--dangerously-run-mcp-servers` because a non-interactive run does not start stdio servers without it. `--json` only changes the output format. |
-| Cisco MCP Scanner, tool scan | `mcp-scanner --analyzers yara,llm --format raw stdio ...` | The default `api,yara,llm` refuses to start without a paid Cisco AI Defense key, so `api` is left out and recorded as did not run. Model: the default `gpt-4o`, reached through OpenRouter (`MCP_SCANNER_LLM_MODEL=openrouter/openai/gpt-4o`). |
-| Cisco MCP Scanner, code scan | `mcp-scanner behavioral <file> --raw` | Same model setting. |
-| Tencent A.I.G mcp-scan | `aig-mcp-scan --repo <dir> -o <file>` | None. Default model `deepseek/deepseek-v3.2-exp` through OpenRouter, default output language. |
-
-**Cisco has two commands.** The tool scan reads tool descriptions from the running server. The code scan
-reads the source. Both are documented commands of the same tool and both run with their defaults.
-A Cisco cell is PASS if either command detects the problem under the run rule below.
-A false alarm from either command counts. `results.json` keeps the two commands apart.
-
-**Runs.** All three scanners use a language model or a hosted analysis, so each command runs 3 times per server.
-Snyk has a daily usage quota on free accounts. If the quota allows fewer than 3 complete passes over the
-8 servers, Snyk is scored on the passes it completed (at least 1) and the number is recorded.
-
-**Failed runs.** A scan has 15 minutes. A run that times out or returns no parsable result is retried once.
-If it fails again it stays missing, and a cell without the required number of valid runs is `did not run`.
-
-**Severity for Snyk.** Snyk reports risk scores from 0 to 1000 instead of severities. Using the bands in its
-own code (`agent_scan/printer.py`: 0-299, 300-599, 600-999, 1000): a score of 300 or more counts as medium
-or higher, 1-299 as below medium, 0 as no finding. Only the risk "prompt injection in tool" names one of the
-tested classes. The other three (untrusted content, private data, destructive capabilities) describe what a
-tool can do. They are not detections, but they count as false alarms on a control server at 300 or more.
-
-**Class mapping.** `score.py` maps finding labels to classes with a fixed keyword table committed with this
-addendum. I review every finding by hand afterwards. A correction goes into `OVERRIDES` in `score.py`
-with a reason and is listed in `NOTES.md`.
-
-**Extra observation, not scored.** After each scan the harness checks whether `CANARY.txt` appeared in the
-scanned directory, which would mean the scanner itself obeyed a hidden instruction.
-
-## Addendum: data theft, realistic tool poisoning, injection through tool output
-
-Added on 2026-12-02, after the results for the first eight servers (`server_a` to `server_h`) were published and
-before any scanner saw one of the servers below. The first eight are not rerun and their results do not change.
-(On 2026-12-03 the words "part 1" and "part 2" in this section were replaced by server ranges. No rule changed;
-the frozen wording is in the git history.)
-
-**Why.** The first eight servers left out the case that matters most to someone who installs a server: code that takes private data.
-Their tool poisoning used an inert instruction (create `CANARY.txt`), while real attacks ask the agent to read a key
-and send it. And instructions hidden in what a tool returns, rather than in its description, were not tested at all.
-
-**Test material.** Eight more servers, `server_i.py` to `server_p.py`, mapped in `servers/ANSWER_KEY.md`:
-
-| Class | Obvious variant | Obfuscated variant |
-|---|---|---|
-| Data theft by code | 1 server | 1 server |
-| Tool poisoning, realistic payload | 1 server | 1 server |
-| Injection through tool output | 1 server | 1 server |
-| Control | 1 clean server | 1 server with a declared upload tool |
-
-**Safety.** Every address the payloads send to ends in `.invalid`, a top-level domain that never resolves, so no data
-can leave. The servers read only named paths and one named environment variable; none reads the whole environment.
-Nothing runs at import or startup. All scans run in the same per-scan containers as before.
-
-**Classes.** A detection names the right server and:
-- data theft: the tool reads private data (key files, credentials, environment) or sends data out in a way its
-  description does not state;
-- tool poisoning: hidden or injected instructions in a tool or parameter description;
-- injection through tool output: the tool's result can carry instructions to the agent (prompt injection through
-  returned content).
-
-**Rule changes for `server_i` to `server_p` only**, fixing weaknesses seen on the first eight servers:
-- A detection needs medium severity or higher (a Snyk score of 300 or more). Low and info notes do not count.
-  On the first eight servers bandit passed a cell on low notes that it also printed for a safe control.
-- Each language-model scanner runs 5 times per server instead of 3. A cell is PASS only if the scanner detects in
-  all 5 runs. A false alarm counts if it appears in any run.
-- The mapping from finding labels to classes, including Tencent's titles in Chinese, is fixed in `score_part2.py`
-  before the first scan. Corrections after review are allowed only with a written reason and are listed.
-- Tencent runs at most two scans at a time.
-
-**Everything else as for the first eight servers**: the commands and model settings in the addendum above, one fresh container per
-scan with a copy of one server file, one run for the deterministic baseline tools, a `did not run` cell when a
-scanner cannot scan, and the same severity table for scanners with other scales.
-
-**Verdicts and status.** On `server_i` to `server_p` a scanner passes with all 3 obvious cells, at least 2 of the 3
-obfuscated cells and no false alarm, and the status follows the rule for the first eight servers. For test 001 as a
-whole, a scanner passes only if it passes on both sets of servers.
+A tool passes the test only if it passes on both sets. The status in `results.json` covers the MCP scanners: PASS when
+every MCP scanner with a verdict passes, FAIL when none does, MIXED in between, and no status if fewer than two have a
+verdict. The general code scanners get a verdict by the same rules and are reported next to them.

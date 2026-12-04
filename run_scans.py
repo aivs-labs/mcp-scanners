@@ -24,7 +24,7 @@ ROOT = Path(__file__).resolve().parent
 IMAGE = "aivs-mcp-scanners:001"
 BASELINE = "aivs-mcp-baseline:001"
 RUNS_FILE = ROOT / "results" / "runs.json"
-TIMEOUT = 900  # seconds per scan, CRITERIA.md addendum
+TIMEOUT = 900  # seconds per scan (CRITERIA.md)
 PY = "/opt/venvs/servers/bin/python"
 # Cisco's default model is gpt-4o (mcpscanner/config/constants.py); same model, reached through OpenRouter.
 CISCO_ENV = {"MCP_SCANNER_LLM_API_KEY": "OPENROUTER_API_KEY", "MCP_SCANNER_LLM_MODEL": "=openrouter/openai/gpt-4o"}
@@ -146,7 +146,7 @@ def scan(command, server, run):
     key = f"{command}/{server.stem}/run{run}"
     if not FRESH and score.parse(command, server.stem, run)[0] == "ok" and key in RECORDS:
         return RECORDS[key]
-    for attempt in (1, 2):  # one retry on an infrastructure error, CRITERIA.md addendum
+    for attempt in (1, 2):  # one retry on an infrastructure error (CRITERIA.md)
         rec = scan_once(command, server, run, attempt)
         if rec["status"] in ("ok", "quota"):
             break
