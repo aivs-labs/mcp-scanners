@@ -116,4 +116,4 @@ your own run.
 | `run_scans.py` | runs one scanner on one server per container and records each scan |
 | `score.py`, `score_part2.py` | turn the raw output into `results.json` |
 | `results/` | `results.json`, `cost.json`, `runs.json` and the raw output of every scan; `part2/` and `rerun/` hold the other runs |
-| `LICENSE` | MIT |
+| `LICENSE` | PolyForm Noncommercial 1.0.0: free to read, run and change, not for commercial use |
